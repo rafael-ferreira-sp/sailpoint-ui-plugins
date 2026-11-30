@@ -1,0 +1,29 @@
+{
+    "version": 1,
+    "manifest": {
+        "alias": "aggregation-management",
+        "name": {
+            "en": "aggregation-management"
+        },
+        "description": {
+            "en": "aggregation-management"
+        },
+        "apiScopes": [
+            "sp:scopes:all"
+        ],
+        "contentSecurityPolicies": {},
+        "permissionPolicy": {},
+        "iframeAllow": {},
+        "iframeSandbox": [],
+        "state": "ENABLED",
+        "slots": [
+            {
+                "slotId": "full-page"
+            }
+        ]
+    },
+    "build": {
+        "outDir": "./dist/aggregation-management/browser",
+        "port": 4200
+    }
+}
