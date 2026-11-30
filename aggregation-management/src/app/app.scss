@@ -91,3 +91,7 @@
     padding: 1.5rem;
   }
 }
+
+:host ::ng-deep .shell-content__banner {
+  margin-bottom: 1rem;
+}

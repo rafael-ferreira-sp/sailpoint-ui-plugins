@@ -1,0 +1,31 @@
+name: aggregation-management
+
+on:
+  pull_request:
+    paths:
+      - 'aggregation-management/**'
+      - '.github/workflows/aggregation-management.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'aggregation-management/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: aggregation-management
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: aggregation-management/package-lock.json
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run check

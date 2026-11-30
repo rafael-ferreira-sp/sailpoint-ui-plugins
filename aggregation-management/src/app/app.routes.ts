@@ -1,7 +1,12 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('./features/overview/overview.component').then(m => m.OverviewComponent) },
-  { path: 'workflows', loadComponent: () => import('./features/workflows/workflows.component').then(m => m.WorkflowsComponent) },
-  { path: 'api-examples', loadComponent: () => import('./features/api-examples/api-examples.component').then(m => m.ApiExamplesComponent) },
+  { path: '', loadComponent: () => import('./features/fleet/fleet.component').then((m) => m.FleetComponent) },
+  {
+    path: 'sources/:id',
+    loadComponent: () => import('./features/source-detail/source-detail.component').then((m) => m.SourceDetailComponent),
+  },
+  { path: 'tasks', loadComponent: () => import('./features/tasks/running-tasks.component').then((m) => m.RunningTasksComponent) },
+  { path: 'tasks/:id', loadComponent: () => import('./features/tasks/task-monitor.component').then((m) => m.TaskMonitorComponent) },
+  { path: '**', redirectTo: '' },
 ];

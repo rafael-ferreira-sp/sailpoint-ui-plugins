@@ -1,9 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
-import {
-  createSDK,
-  type PluginContext,
-  type SailPointPluginSDK,
-} from '@sailpoint/ui-plugin-sdk';
+import { createSDK, type PluginContext, type SailPointPluginSDK } from '@sailpoint/ui-plugin-sdk';
 
 /**
  * Single owner of the SailPoint UI Plugin SDK for the whole plugin.
@@ -18,11 +14,11 @@ import {
  *    re-evaluation, so a rebuild reuses the already-handshaken SDK.
  *
  * 2. Context is resolved once up front (see `whenReady()` + the app initializer
- *    in app.config.ts) so downstream `api.get` / `api.post` calls never race the
- *    handshake, and it is exposed as signals so components read it reactively.
+ *    in app.config.ts) so downstream API calls never race the handshake, and it
+ *    is exposed as signals so components read it reactively.
  *
- * Authors normally never touch this file — inject the service and read the
- * `context` / `status` signals, or call `get()` / `post()` / `sdk`, instead.
+ * Authors normally never touch this file. Read the `context` / `status` signals
+ * here; make API calls through `IscApiService` (src/app/api).
  * Components should NOT call `whenReady()`; that exists only for the app
  * initializer to gate bootstrap.
  */
@@ -33,8 +29,7 @@ interface PluginSdkSingleton {
   context: Promise<PluginContext>;
 }
 
-const SDK_UNAVAILABLE =
-  'SailPoint plugin SDK is not available. Open the plugin in SailPoint Identity Security via ?spPluginDev=<alias>.';
+const SDK_UNAVAILABLE = 'SailPoint plugin SDK is not available. Open the plugin in SailPoint Identity Security via ?spPluginDev=<alias>.';
 
 /**
  * `Symbol.for` returns a process-stable key, so the cached singleton survives a
@@ -130,20 +125,21 @@ export class SailpointPluginService {
     return this.singleton.context;
   }
 
-  /** Authenticated GET against the SailPoint API using the plugin's scoped token. */
-  get<T>(path: string): Promise<T> {
+  /**
+   * The plugin's scoped access token. API calls go through `IscApiService`,
+   * which uses this; do not call `sdk.api.get/post` directly.
+   */
+  getToken(forceRefresh = false): Promise<string> {
     if (!this.singleton.sdk) {
       return Promise.reject(new Error(SDK_UNAVAILABLE));
     }
-    return this.singleton.sdk.api.get<T>(path);
+    return this.singleton.sdk.api.getToken(forceRefresh);
   }
 
-  /** Authenticated POST against the SailPoint API using the plugin's scoped token. */
-  post<T>(path: string, data: unknown): Promise<T> {
-    if (!this.singleton.sdk) {
-      return Promise.reject(new Error(SDK_UNAVAILABLE));
-    }
-    return this.singleton.sdk.api.post<T>(path, data);
+  /** Tenant API base URL from the handshake context, e.g. `https://acme.api.identitynow.com`. */
+  async apiBaseUrl(): Promise<string> {
+    const context = await this.singleton.context;
+    return context.tenant.apiUrl.idn;
   }
 
   /**

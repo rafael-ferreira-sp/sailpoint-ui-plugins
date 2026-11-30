@@ -1,57 +1,163 @@
 {
   "app": {
-    "greeting": "Hello, {{name}}"
+    "title": "Aggregation Command Center",
+    "standalone": "Open this plugin from Identity Security Cloud to load tenant data. The App Shell handshake did not complete.",
+    "noAccess": "You don't have access to sources. Ask an administrator for the Source Admin or Source Sub-Admin user level.",
+    "deprecated": "Some API versions this plugin uses are deprecated: {{endpoints}}. Update api-versions.ts."
   },
   "nav": {
     "label": "Plugin sections",
-    "overview": "Overview",
-    "workflows": "Workflows",
-    "apiExamples": "API Examples"
+    "sources": "Sources",
+    "running": "Running aggregations"
   },
   "status": {
-    "label": "Plugin connection",
-    "pending": "Pending",
-    "ready": "Ready",
-    "failed": "Failed"
+    "pending": "Connecting",
+    "ready": "Connected",
+    "failed": "Not connected"
   },
-  "hero": {
-    "eyebrow": "SailPoint UI Plugin",
-    "title": "Welcome to Your UI Plugin",
-    "subtitle": "Your plugin renders as a native micro-frontend inside Identity Security Cloud; it rides the tenant's session and security model, so there is no separate login and nothing extra to host. Explore the examples, then make it your own."
+  "common": {
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "back": "Back to sources",
+    "never": "No recent run",
+    "unknown": "Unknown",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "readOnly": "Read only",
+    "running": "Running",
+    "none": "—"
   },
-  "overview": {
-    "heading": "Build native experiences inside Identity Security Cloud",
-    "intro": "Your plugin renders as a micro-frontend right inside Identity Security Cloud. It rides the tenant's session and security model, so there is no separate login, no external hosting, and nothing extra to secure.",
-    "whatHeading": "What can you build?",
-    "whatItem1": "Dashboards that bring together data from any Identity Security Cloud API",
-    "whatItem2": "One-click workflow launchers that kick off your business processes",
-    "whatItem3": "Admin tools tuned to your organization's governance needs",
-    "patterns": "The pages in this template show the patterns you will use every day: reading plugin context, calling Identity Security Cloud APIs with typed SDK services, and launching workflows through the Launchers API.",
-    "gettingStartedHeading": "Getting started",
-    "gettingStartedBody": "This template is yours to reshape. The SDK wiring in <code>core/</code> handles the App Shell handshake, so components simply read signals and call services. Open the <strong>Workflows</strong> tab to see how to list and start launchers, and the <strong>API Examples</strong> tab for the Observable and Promise patterns when calling Identity Security Cloud APIs."
+  "health": {
+    "healthy": "Healthy",
+    "unhealthy": "Unhealthy",
+    "unchecked": "Not checked",
+    "all": "All health states"
   },
-  "workflows": {
-    "heading": "Workflow Launchers",
-    "intro": "UI plugins can start SailPoint Workflows through the Launchers API. This page lists launchers assigned to you (via Launchpad) and lets you start one. The workflow runs server-side; the plugin receives an Interactive Process ID that links to the Launchpad for any interactive steps.",
-    "loadButton": "Load My Launchers",
-    "availableHeading": "Available Launchers",
-    "disabled": "Disabled",
-    "startButton": "Start",
-    "emptyState": "No launchers found. Launchers are assigned to users through the Launchpad configuration in Identity Security Cloud. If you expect to see launchers here, verify your Launchpad assignments.",
-    "startedHeading": "Launcher Started",
-    "processIdLabel": "Interactive Process ID:",
-    "openInLaunchpad": "Open in Launchpad →"
+  "completion": {
+    "SUCCESS": "Success",
+    "WARNING": "Warning",
+    "ERROR": "Error",
+    "TERMINATED": "Terminated",
+    "TEMPERROR": "Temporary error",
+    "TEMP_ERROR": "Temporary error",
+    "RUNNING": "Running"
   },
-  "apiExamples": {
-    "heading": "API Examples",
-    "intro": "The SailPoint Angular SDK provides typed services for calling ISC APIs. This page demonstrates two patterns: <strong>Observable</strong> (for reactive pipelines and template binding) and <strong>Promise</strong> (for event handlers and sequential chains).",
-    "observableHeading": "Observable Pattern",
-    "observableBody": "<code>IdentitiesService.listIdentitiesV1()</code> returns an Observable. Use it with <code>AsyncPipe</code> for automatic subscription management. A gate signal controls when the Observable is subscribed.",
-    "observableHint": "Prefer Observables when: binding results directly to templates, chaining multiple async operations reactively, or when you need cancellation on component destroy.",
-    "observableButton": "List Identities (Observable)",
-    "promiseHeading": "Promise Pattern",
-    "promiseBody": "<code>TenantService.getTenantV1()</code> wrapped with <code>firstValueFrom()</code> converts the Observable to a Promise. Useful for event handlers and <code>async/await</code> chains.",
-    "promiseHint": "Prefer Promises when: responding to user actions in event handlers, writing sequential async logic, or integrating with Promise-based libraries.",
-    "promiseButton": "Get Tenant (Promise)"
+  "kind": {
+    "account": "Account aggregation",
+    "entitlement": "Entitlement aggregation"
+  },
+  "fleet": {
+    "heading": "Sources",
+    "search": "Search by name",
+    "empty": "No sources match these filters.",
+    "loadError": "Sources could not be loaded: {{message}}",
+    "historyError": "Recent aggregation results could not be loaded: {{message}}",
+    "columns": {
+      "name": "Name",
+      "connector": "Connector",
+      "connection": "Connection",
+      "cluster": "Cluster",
+      "health": "Health",
+      "lastAccount": "Last account aggregation",
+      "lastEntitlement": "Last entitlement aggregation",
+      "actions": "Actions"
+    },
+    "actionsFor": "Actions for {{name}}"
+  },
+  "actions": {
+    "aggregateAccounts": "Aggregate accounts",
+    "aggregateEntitlements": "Aggregate entitlements",
+    "reaggregate": "Re-aggregate all accounts (unoptimized)"
+  },
+  "confirm": {
+    "account": {
+      "title": "Aggregate accounts",
+      "body": "Start an account aggregation on {{name}}? Accounts no longer on the source are removed from Identity Security Cloud, which can change identities' access."
+    },
+    "entitlement": {
+      "title": "Aggregate entitlements",
+      "body": "Start an entitlement aggregation on {{name}}? Entitlements no longer on the source are removed."
+    },
+    "unoptimized": {
+      "title": "Re-aggregate all accounts",
+      "body": "This reprocesses every account on {{name}}, changed or not. It takes much longer than a normal aggregation, loads the source and its cluster, and triggers identity processing for every correlated identity.",
+      "typeToConfirm": "Type the source name to confirm",
+      "mismatch": "The name doesn't match."
+    },
+    "fileRequired": "{{name}} is a delimited-file source. Choose the CSV file to aggregate.",
+    "fileLabel": "CSV file",
+    "start": "Start aggregation",
+    "starting": "Starting…",
+    "started": "{{kind}} started on {{name}}.",
+    "alreadyRunning": "An aggregation of this type is already running on this source. Starting another is likely to be rejected or queued.",
+    "failed": "The aggregation could not be started: {{message}}",
+    "forbidden": "You don't have permission to run this aggregation on this source."
+  },
+  "detail": {
+    "heading": "Source",
+    "type": "Type",
+    "connection": "Connection",
+    "cluster": "Cluster",
+    "authoritative": "Authoritative",
+    "healthChecked": "Health checked",
+    "yes": "Yes",
+    "no": "No",
+    "history": "Recent {{kind}}s",
+    "historyEmpty": "No runs in the last 90 days.",
+    "loadError": "The source could not be loaded: {{message}}"
+  },
+  "tasks": {
+    "heading": "Running aggregations",
+    "empty": "No aggregations are running.",
+    "noAccess": "You don't have access to task status.",
+    "loadError": "Running tasks could not be loaded: {{message}}",
+    "columns": {
+      "source": "Source",
+      "kind": "Type",
+      "started": "Started",
+      "elapsed": "Elapsed",
+      "progress": "Progress",
+      "launcher": "Launched by"
+    },
+    "open": "Monitor",
+    "lastUpdated": "Updated {{time}}"
+  },
+  "history": {
+    "started": "Started",
+    "completed": "Completed",
+    "duration": "Duration",
+    "result": "Result",
+    "counts": "Changes",
+    "open": "Details"
+  },
+  "monitor": {
+    "heading": "{{kind}}",
+    "waiting": "Waiting for the task to appear…",
+    "phase": "Phase",
+    "phases": {
+      "STARTED": "Collecting accounts from the source",
+      "ACCOUNTS_COLLECTED": "Processing changed accounts and identities",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled",
+      "RETRIED": "Retried",
+      "TERMINATED": "Terminated",
+      "NOT_FOUND": "Detailed status no longer available"
+    },
+    "accounts": "Changed accounts processed",
+    "deletions": "Accounts deleted",
+    "identities": "Identities refreshed",
+    "percent": "Progress",
+    "progressText": "Status",
+    "started": "Started",
+    "completed": "Completed",
+    "elapsed": "Elapsed",
+    "results": "Results",
+    "messages": "Messages",
+    "noMessages": "No messages.",
+    "polling": "Live — updating automatically",
+    "stopped": "Finished — no longer updating",
+    "pollError": "Status could not be refreshed: {{message}}. Retrying.",
+    "notFound": "This task was not found. It may be older than 90 days.",
+    "noDetailAccess": "Detailed account progress is not available for your user level; showing task status only."
   }
 }

@@ -1,77 +1,54 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { MessageService } from 'primeng/api';
+
+import en from '../../public/i18n/en.json';
 import { App } from './app';
-import { SailpointPluginService } from '@core';
+import { IscApiService } from './api/isc-api.service';
+import { SailpointPluginService } from './core/sailpoint-plugin.service';
 import { activateTranslations, provideTranslateTesting } from './testing/i18n.testing';
+import { pluginStub } from './testing/plugin-context.testing';
 
 describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  async function render(plugin: ReturnType<typeof pluginStub>, deprecated: string[] = []) {
+    TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter([]),
         provideTranslateTesting(),
-        // Stub the plugin service so the component does not build a real SDK or
-        // attempt an App Shell handshake during the test. The component only
-        // reads the `context` and `status` signals.
-        {
-          provide: SailpointPluginService,
-          useValue: {
-            context: signal({
-              tenant: { org: 'acme' },
-              user: { displayName: 'Test User', email: 'test@acme.com' },
-              page: { route: 'https://acme.identitysoon.com/ui/plugin/starter', subPath: '' },
-            }),
-            status: signal('ready'),
-            apiReady: () => false,
-            setRoute: () => Promise.resolve(),
-          },
-        },
+        MessageService,
+        { provide: SailpointPluginService, useValue: plugin },
+        { provide: IscApiService, useValue: { deprecatedEndpoints: signal(deprecated) } },
       ],
-    }).compileComponents();
-
+    });
+    await TestBed.compileComponents();
     activateTranslations();
-  });
-
-  it('creates the app', () => {
-    const fixture = TestBed.createComponent(App);
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('lets routed pages own the content surface', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('main.shell-content > router-outlet')).toBeTruthy();
-    expect(compiled.querySelector('.shell-content__card')).toBeNull();
-  });
-
-  it('renders the greeting and handshake context above page content', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.shell-content__title')?.textContent).toContain('Hello, aggregation-management');
-    const header = compiled.querySelector('main.shell-content > header.shell-content__header');
-    expect(header?.querySelector('p-tag')).toBeTruthy();
-    expect(header?.textContent).toContain('acme');
-    expect(header?.textContent).toContain('Test User');
-  });
-
-  it('renders flat PrimeNG Menu navigation', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Plugin sections');
-    expect(compiled.querySelector('p-menu')).toBeTruthy();
-    expect(compiled.querySelector('p-panelmenu')).toBeNull();
-    const links = compiled.querySelectorAll('.p-menu-item-link');
-    expect(links.length).toBe(3);
-    expect(links[0].textContent).toContain('Overview');
-    expect(links[1].textContent).toContain('Workflows');
-    expect(links[2].textContent).toContain('API Examples');
-    expect(links[0].classList).toContain('p-menu-item-link-active');
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows tenant and user once connected', async () => {
+    const el = await render(pluginStub({ isOrgAdmin: true }));
+    expect(el.textContent).toContain('acme');
+    expect(el.textContent).toContain('Test User');
+    expect(el.textContent).toContain(en.status.ready);
+    expect(el.querySelector('[data-testid="standalone"]')).toBeNull();
+    expect(el.textContent).toContain(en.nav.sources);
+    expect(el.textContent).toContain(en.nav.running);
+  });
+
+  it('explains standalone mode when the handshake fails', async () => {
+    const el = await render(pluginStub(null));
+    expect(el.querySelector('[data-testid="standalone"]')).not.toBeNull();
+    expect(el.textContent).toContain(en.status.failed);
+  });
+
+  it('surfaces deprecated API versions reported by the server', async () => {
+    const el = await render(pluginStub({ isOrgAdmin: true }), ['listSources']);
+    expect(el.textContent).toContain('Some API versions this plugin uses are deprecated: listSources');
   });
 });
