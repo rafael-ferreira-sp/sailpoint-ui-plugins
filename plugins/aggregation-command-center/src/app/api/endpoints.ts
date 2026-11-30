@@ -1,0 +1,105 @@
+import type { ServiceKey, VersionSelector } from './api-versions';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** ISC user levels, as listed in each operation's `x-sailpoint-userLevels`. */
+export type UserLevel =
+  'ORG_ADMIN' | 'HELPDESK' | 'CERT_ADMIN' | 'REPORT_ADMIN' | 'ROLE_ADMIN' | 'ROLE_SUBADMIN' | 'SOURCE_ADMIN' | 'SOURCE_SUBADMIN';
+
+export interface EndpointDefinition {
+  readonly service: ServiceKey;
+  readonly method: HttpMethod;
+  /** Action path after `/{service}/{version}`. `{name}` placeholders are filled from params. */
+  readonly path: string;
+  /** Pins this endpoint to another version than its service (breaking change scoped to one endpoint). */
+  readonly version?: VersionSelector;
+  /** Sends `X-SailPoint-Experimental: true`, required by experimental endpoints. */
+  readonly experimental?: boolean;
+  /** Body media type for JSON bodies. Defaults to `application/json`. */
+  readonly contentType?: 'application/json' | 'application/json-patch+json';
+  /** Any one of these OAuth scopes authorizes the call. Each must be granted in `sp-ui-plugin.json`. */
+  readonly scopes: readonly string[];
+  /** User levels allowed to call the endpoint. Drives UI gating; the server stays authoritative. */
+  readonly userLevels: readonly UserLevel[];
+}
+
+const SOURCE_MANAGERS = ['ORG_ADMIN', 'SOURCE_ADMIN', 'SOURCE_SUBADMIN'] as const satisfies readonly UserLevel[];
+
+const TASK_READERS = [
+  'ORG_ADMIN',
+  'HELPDESK',
+  'CERT_ADMIN',
+  'REPORT_ADMIN',
+  'ROLE_ADMIN',
+  'ROLE_SUBADMIN',
+  'SOURCE_ADMIN',
+  'SOURCE_SUBADMIN',
+] as const satisfies readonly UserLevel[];
+
+/**
+ * Every SailPoint API call the plugin makes. Feature code refers to endpoints by
+ * key and never builds paths itself; `resolveEndpoint` turns a key plus params
+ * into a URL path using the versions in `api-versions.ts`.
+ */
+export const API_ENDPOINTS = {
+  listSources: {
+    service: 'sources',
+    method: 'GET',
+    path: '',
+    scopes: ['idn:sources:read', 'idn:sources:manage'],
+    userLevels: [...SOURCE_MANAGERS, 'ROLE_SUBADMIN'],
+  },
+  getSource: {
+    service: 'sources',
+    method: 'GET',
+    path: '/{id}',
+    scopes: ['idn:sources:read', 'idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  startAccountAggregation: {
+    service: 'sources',
+    method: 'POST',
+    path: '/{id}/load-accounts',
+    scopes: ['idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  // The spec's userLevels list only ORG_ADMIN, but its description also allows
+  // SOURCE_ADMIN and SOURCE_SUBADMIN. Offer it to all three; a 403 hides it.
+  startEntitlementAggregation: {
+    service: 'sources',
+    method: 'POST',
+    path: '/{sourceId}/load-entitlements',
+    scopes: ['idn:entitlement:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  getAccountAggregationStatus: {
+    service: 'accountAggregations',
+    method: 'GET',
+    path: '/{id}/status',
+    scopes: [],
+    userLevels: SOURCE_MANAGERS,
+  },
+  listTaskStatus: {
+    service: 'taskStatus',
+    method: 'GET',
+    path: '',
+    scopes: ['idn:task-management:read', 'idn:task-management:write'],
+    userLevels: TASK_READERS,
+  },
+  getTaskStatus: {
+    service: 'taskStatus',
+    method: 'GET',
+    path: '/{id}',
+    scopes: ['idn:task-management:read', 'idn:task-management:write'],
+    userLevels: TASK_READERS,
+  },
+} as const satisfies Record<string, EndpointDefinition>;
+
+export type EndpointKey = keyof typeof API_ENDPOINTS;
+
+export type EndpointRegistry = Readonly<Record<string, EndpointDefinition>>;
+
+type PathParamNames<P extends string> = P extends `${string}{${infer Name}}${infer Rest}` ? Name | PathParamNames<Rest> : never;
+
+/** Path params required by an endpoint, derived from its path template. */
+export type EndpointParams<K extends EndpointKey> = Record<PathParamNames<(typeof API_ENDPOINTS)[K]['path']>, string>;

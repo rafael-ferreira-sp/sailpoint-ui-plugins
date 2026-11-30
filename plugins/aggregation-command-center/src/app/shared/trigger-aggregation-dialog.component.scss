@@ -1,0 +1,19 @@
+.trigger-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  &__body {
+    margin: 0;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  &__hint {
+    color: var(--spds-text-muted-color);
+  }
+}

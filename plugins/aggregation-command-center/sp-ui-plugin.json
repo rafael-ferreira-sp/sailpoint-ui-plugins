@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "manifest": {
+    "alias": "aggregation-command-center",
+    "name": {
+      "en": "Aggregation Command Center"
+    },
+    "description": {
+      "en": "Trigger, monitor and review account and entitlement aggregations across sources."
+    },
+    "apiScopes": ["idn:sources:read", "idn:sources:manage", "idn:entitlement:manage", "idn:task-management:read"],
+    "permissionPolicy": {},
+    "iframeAllow": {},
+    "iframeSandbox": [],
+    "contentSecurityPolicies": {},
+    "slots": [
+      {
+        "slotId": "full-page"
+      }
+    ],
+    "state": "ENABLED"
+  },
+  "build": {
+    "outDir": "./dist/aggregation-command-center/browser",
+    "port": 4200
+  }
+}
