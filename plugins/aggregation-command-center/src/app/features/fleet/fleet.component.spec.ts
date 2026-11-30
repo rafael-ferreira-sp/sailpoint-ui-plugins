@@ -81,7 +81,7 @@ describe('FleetComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, all: (selector: string) => el.querySelectorAll(selector) };
+    return { fixture, el, component: fixture.componentInstance, all: (selector: string) => el.querySelectorAll(selector) };
   }
 
   beforeEach(() => {
@@ -136,4 +136,75 @@ describe('FleetComponent', () => {
     const { el } = await render({ isOrgAdmin: true });
     expect(el.textContent).toContain('Network down');
   });
+
+  describe('paging total', () => {
+    const sources = (count: number, from = 0): Source[] =>
+      Array.from({ length: count }, (_, i) => ({ id: `s${from + i}`, name: `Source ${from + i}`, status: 'SOURCE_STATE_HEALTHY' }));
+    const nextButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('.p-paginator-next');
+    const settle = async (fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('requests count=true and uses the server total when X-Total-Count is readable', async () => {
+      api.listSources.mockResolvedValue({ items: sources(25), total: 140 });
+      const { el } = await render({ isSourceAdmin: true });
+
+      expect(api.listSources).toHaveBeenCalledWith(expect.objectContaining({ offset: 0, limit: 25 }));
+      // PrimeNG shows at most 5 page links; 140 records is 6 pages.
+      expect(el.querySelectorAll('.p-paginator-page').length).toBe(5);
+      expect(el.textContent).toContain('Source 0');
+      expect(nextButton(el)?.disabled).toBe(false);
+    });
+
+    it('shows one page and no next page when the total is readable and small', async () => {
+      api.listSources.mockResolvedValue({ items: sources(2), total: 2 });
+      const { el } = await render({ isSourceAdmin: true });
+      expect(el.querySelectorAll('[data-testid="source-row"]').length).toBe(2);
+      expect(nextButton(el)?.disabled).toBe(true);
+    });
+
+    it('without a readable total, a short page ends the list', async () => {
+      api.listSources.mockResolvedValue({ items: sources(10) });
+      const { el } = await render({ isSourceAdmin: true });
+      expect(el.querySelectorAll('[data-testid="source-row"]').length).toBe(10);
+      expect(el.querySelectorAll('.p-paginator-page').length).toBe(1);
+      expect(nextButton(el)?.disabled).toBe(true);
+    });
+
+    it('without a readable total, a full page keeps next enabled and the next short page ends the list', async () => {
+      api.listSources.mockImplementation(async ({ offset }: { offset: number }) => ({
+        items: offset === 0 ? sources(25) : sources(7, 25),
+      }));
+      const { fixture, el, component } = await render({ isSourceAdmin: true });
+      expect(el.querySelectorAll('[data-testid="source-row"]').length).toBe(25);
+      expect(nextButton(el)?.disabled).toBe(false);
+
+      (component as unknown as LazyLoader).onLazyLoad({ first: 25, rows: 25 });
+      await settle(fixture);
+      expect(api.listSources).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 25, limit: 25 }));
+      expect(el.querySelectorAll('[data-testid="source-row"]').length).toBe(7);
+      expect(el.querySelectorAll('.p-paginator-page').length).toBe(2);
+      expect(nextButton(el)?.disabled).toBe(true);
+    });
+
+    it('without a readable total, an empty page after a full one steps back and ends the list there', async () => {
+      api.listSources.mockImplementation(async ({ offset }: { offset: number }) => ({ items: offset === 0 ? sources(25) : [] }));
+      const { fixture, el, component } = await render({ isSourceAdmin: true });
+
+      (component as unknown as LazyLoader).onLazyLoad({ first: 25, rows: 25 });
+      await settle(fixture);
+
+      expect(api.listSources).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0 }));
+      expect(el.querySelectorAll('[data-testid="source-row"]').length).toBe(25);
+      expect(el.querySelectorAll('.p-paginator-page').length).toBe(1);
+      expect(nextButton(el)?.disabled).toBe(true);
+    });
+  });
 });
+
+interface LazyLoader {
+  onLazyLoad(event: { first: number; rows: number }): void;
+}

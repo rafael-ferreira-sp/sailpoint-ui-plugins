@@ -158,6 +158,11 @@ describe('IscHttpClient', () => {
     expect(onDeprecated).toHaveBeenCalledWith('listTaskStatus', '/task-status/v1');
   });
 
+  it('ignores an X-Total-Count that is not a number', async () => {
+    const { client } = setup([json(200, [], { 'X-Total-Count': 'many' })]);
+    expect((await client.request('listSources', {})).totalCount).toBeUndefined();
+  });
+
   it('returns undefined data for 204 and leaves totalCount unset without the header', async () => {
     const { client } = setup([new Response(null, { status: 204 })]);
     const response = await client.request('listSources', {});

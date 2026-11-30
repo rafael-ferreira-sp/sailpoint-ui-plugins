@@ -17,6 +17,7 @@ import type { AggregationKind, Source, TaskStatus } from '../../api/models';
 import { PermissionsService } from '../../core/permissions.service';
 import { Poller } from '../../core/poller';
 import { HEALTH_SEVERITY, healthState } from '../../shared/display';
+import { previousPageStart, resolveTotal } from '../../shared/paging';
 import { RunSummaryComponent } from '../../shared/run-summary.component';
 import {
   TriggerAggregationDialogComponent,
@@ -100,6 +101,8 @@ export class FleetComponent {
   private sort = 'name';
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private loadSeq = 0;
+  /** Offset where the list ended, once a short page proved it without a readable total. */
+  private knownEnd: number | null = null;
   private readonly historyPoller = new Poller({
     tick: () => this.loadLastRuns(this.sources()),
     interval: () => HISTORY_REFRESH_MS,
@@ -133,6 +136,7 @@ export class FleetComponent {
   }
 
   protected refresh(): void {
+    this.knownEnd = null;
     void this.load();
   }
 
@@ -179,6 +183,7 @@ export class FleetComponent {
   }
 
   private resetToFirstPage(): void {
+    this.knownEnd = null;
     this.first.set(0);
     void this.load();
   }
@@ -201,8 +206,19 @@ export class FleetComponent {
       if (seq !== this.loadSeq) {
         return;
       }
+      const first = this.first();
+      const pageSize = this.pageSize();
+      if (page.total === undefined && page.items.length === 0 && first > 0) {
+        // Total not readable and the previous page was exactly full: the list ended there.
+        this.knownEnd = first;
+        this.first.set(previousPageStart(first, pageSize));
+        return this.load();
+      }
       this.sources.set([...page.items]);
-      this.total.set(page.total ?? page.items.length);
+      this.total.set(resolveTotal({ first, pageSize, itemCount: page.items.length, serverTotal: page.total, knownEnd: this.knownEnd }));
+      if (page.total === undefined && page.items.length < pageSize) {
+        this.knownEnd = first + page.items.length;
+      }
       this.lastRuns.set(new Map());
       this.historyPoller.stop();
       if (this.canSeeHistory() && page.items.length > 0) {
