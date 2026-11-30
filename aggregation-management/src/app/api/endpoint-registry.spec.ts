@@ -10,6 +10,15 @@ import {
 } from './endpoint-resolver';
 import { API_ENDPOINTS, type EndpointKey } from './endpoints';
 
+/** Narrowest scope set the Phase 1 endpoints need. The manifest may grant `sp:scopes:all` instead. */
+const PHASE_1_MINIMUM_SCOPES: readonly string[] = [
+  'idn:sources:read',
+  'idn:sources:manage',
+  'idn:entitlement:manage',
+  'idn:task-management:read',
+];
+const BROAD_SCOPE = 'sp:scopes:all';
+
 const ALL_KEYS = Object.keys(API_ENDPOINTS) as EndpointKey[];
 
 function withServices(overrides: Partial<ServiceRegistry>): RegistryConfig {
@@ -96,17 +105,21 @@ describe('API version registry', () => {
     }
   });
 
-  it('is granted at least one authorizing scope for every endpoint in sp-ui-plugin.json', () => {
-    const granted = new Set(manifest.manifest.apiScopes);
-    const missing = ALL_KEYS.filter((key) => {
+  it('lists a Phase 1 minimum scope as an authorizing scope for every endpoint', () => {
+    const unlisted = ALL_KEYS.filter((key) => {
       const scopes: readonly string[] = API_ENDPOINTS[key].scopes;
-      return scopes.length > 0 && !scopes.some((scope) => granted.has(scope));
+      return scopes.length > 0 && !scopes.some((scope) => PHASE_1_MINIMUM_SCOPES.includes(scope));
     });
+    expect(unlisted).toEqual([]);
+  });
+
+  it('has a manifest that grants every Phase 1 minimum scope, directly or through sp:scopes:all', () => {
+    const granted = new Set(manifest.manifest.apiScopes);
+    const missing = granted.has(BROAD_SCOPE) ? [] : PHASE_1_MINIMUM_SCOPES.filter((scope) => !granted.has(scope));
     expect(missing).toEqual([]);
   });
 
-  it('keeps the manifest within the 20-scope plugin limit and free of sp:scopes:all', () => {
+  it('keeps the manifest within the 20-scope plugin limit', () => {
     expect(manifest.manifest.apiScopes.length).toBeLessThanOrEqual(20);
-    expect(manifest.manifest.apiScopes).not.toContain('sp:scopes:all');
   });
 });

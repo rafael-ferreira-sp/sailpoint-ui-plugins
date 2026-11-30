@@ -35,6 +35,10 @@ The plugin is not limited to org admins. It reads the signed-in user's capabilit
 
 These defaults come from each endpoint's `userLevels` in [`src/app/api/endpoints.ts`](src/app/api/endpoints.ts). The server is still authoritative. Sub-admins are scoped to some sources, so a `403` hides the related action for the rest of the session (`PermissionsService.recordDenied`). The plugin token can only narrow the user's own access, never widen it.
 
+## API scopes
+
+The manifest keeps the scaffold's `sp:scopes:all` on purpose. The plugin token only narrows the signed-in user's own access, so this never grants more than the user has. The minimum scopes Phase 1 needs, should the manifest be narrowed later, are `idn:sources:read`, `idn:sources:manage`, `idn:entitlement:manage` and `idn:task-management:read`. The registry spec checks that every endpoint is covered by this list and that the manifest grants it, directly or through `sp:scopes:all`.
+
 ## Prerequisites
 
 - Node.js 24.15+ and npm 11.12+ (`nvm install 24`).
@@ -83,7 +87,7 @@ Run `sail ui-plugins push-manifest` whenever `sp-ui-plugin.json` changes, for ex
 ## Layout
 
 ```text
-sp-ui-plugin.json              Plugin manifest: alias, full-page slot, API scopes (max 20)
+sp-ui-plugin.json              Plugin manifest: alias, full-page slot, API scopes (`sp:scopes:all`, kept on purpose)
 public/i18n/en.json            All UI text
 src/app/
   api/
@@ -157,7 +161,7 @@ await this.api.request<Source, 'getSource'>('getSource', { params: { id } });
 ### Adding an endpoint
 
 1. Add the entry to `API_ENDPOINTS`, adding its service to `API_SERVICES` first if it's new.
-2. Add one of its scopes to `apiScopes` in `sp-ui-plugin.json`, then run `sail ui-plugins push-manifest`. A test fails if an endpoint has no granted scope or the manifest exceeds 20 scopes.
+2. Make sure the manifest grants one of its scopes. Today `apiScopes` is `sp:scopes:all`, which the team kept on purpose, so nothing changes there. If you later narrow it, `sail ui-plugins push-manifest` must follow. A test fails if an endpoint's scopes aren't covered by the Phase 1 minimum list in `endpoint-registry.spec.ts`, so extend that list when you add an endpoint that needs a new scope.
 3. Add a method to a feature-facing service such as `AggregationApiService`.
 
 ### Deprecation
