@@ -55,10 +55,7 @@ describe('SailpointPluginService', () => {
     delete (globalThis as Record<symbol, unknown>)[SINGLETON_KEY];
   });
 
-  function createService(
-    sdk: SailPointPluginSDK | null,
-    context: Promise<PluginContext>,
-  ): SailpointPluginService {
+  function createService(sdk: SailPointPluginSDK | null, context: Promise<PluginContext>): SailpointPluginService {
     (globalThis as Record<symbol, unknown>)[SINGLETON_KEY] = { sdk, context };
     return TestBed.inject(SailpointPluginService);
   }
@@ -94,23 +91,24 @@ describe('SailpointPluginService', () => {
     expect(service.status()).toBe('failed');
     expect(service.context()).toBeNull();
     expect(() => service.sdk).toThrow(/not available/i);
-    await expect(service.get('/v3/thing')).rejects.toThrow(/not available/i);
-    await expect(service.post('/v3/thing', {})).rejects.toThrow(/not available/i);
+    await expect(service.getToken()).rejects.toThrow(/not available/i);
   });
 
-  it('delegates get()/post() to the SDK api and exposes the raw sdk', async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true });
-    const post = vi.fn().mockResolvedValue({ created: true });
-    const sdk = makeSdk({ get, post });
+  it('delegates getToken() to the SDK and exposes the raw sdk', async () => {
+    const getToken = vi.fn().mockResolvedValue('token-1');
+    const sdk = makeSdk({ getToken });
     const service = createService(sdk, Promise.resolve(CONTEXT));
 
-    await expect(service.get('/v3/thing')).resolves.toEqual({ ok: true });
-    expect(get).toHaveBeenCalledWith('/v3/thing');
-
-    await expect(service.post('/v3/thing', { a: 1 })).resolves.toEqual({ created: true });
-    expect(post).toHaveBeenCalledWith('/v3/thing', { a: 1 });
-
+    await expect(service.getToken()).resolves.toBe('token-1');
+    expect(getToken).toHaveBeenCalledWith(false);
+    await service.getToken(true);
+    expect(getToken).toHaveBeenLastCalledWith(true);
     expect(service.sdk).toBe(sdk);
+  });
+
+  it('apiBaseUrl() resolves the tenant API URL from the handshake context', async () => {
+    const service = createService(makeSdk(), Promise.resolve(CONTEXT));
+    await expect(service.apiBaseUrl()).resolves.toBe('https://acme.api.identitynow.com');
   });
 
   it('whenReady() resolves with the plugin context', async () => {

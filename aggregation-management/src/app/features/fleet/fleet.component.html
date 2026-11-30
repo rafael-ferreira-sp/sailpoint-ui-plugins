@@ -1,0 +1,124 @@
+<section class="fleet">
+  <header class="page-header">
+    <h1 class="page-title spds-h4">{{ 'fleet.heading' | translate }}</h1>
+    @if (canView()) {
+      <p-button
+        [label]="'common.refresh' | translate"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="refresh()"
+        [disabled]="loading()"
+      />
+    }
+  </header>
+
+  @if (!canView()) {
+    <p-message severity="info" [text]="'app.noAccess' | translate" data-testid="no-access" />
+  } @else {
+    <div class="fleet__filters">
+      <input
+        pInputText
+        type="search"
+        class="fleet__search"
+        [placeholder]="'fleet.search' | translate"
+        [attr.aria-label]="'fleet.search' | translate"
+        [ngModel]="search()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <p-select
+        [options]="healthOptions()"
+        [ngModel]="health()"
+        (ngModelChange)="onHealthChange($event)"
+        [showClear]="true"
+        [placeholder]="'health.all' | translate"
+        [ariaLabel]="'health.all' | translate"
+      />
+    </div>
+
+    @if (loadError(); as message) {
+      <p-message severity="error" [text]="'fleet.loadError' | translate: { message }" />
+    }
+    @if (historyError(); as message) {
+      <p-message severity="warn" [text]="'fleet.historyError' | translate: { message }" />
+    }
+
+    <p-table
+      [value]="sources()"
+      dataKey="id"
+      [lazy]="true"
+      (onLazyLoad)="onLazyLoad($event)"
+      [paginator]="true"
+      [first]="first()"
+      [rows]="pageSize()"
+      [rowsPerPageOptions]="[25, 50, 100]"
+      [totalRecords]="total()"
+      [loading]="loading()"
+      sortField="name"
+      [sortOrder]="1"
+      [tableStyle]="{ 'min-width': '64rem' }"
+    >
+      <ng-template #header>
+        <tr>
+          <th pSortableColumn="name">{{ 'fleet.columns.name' | translate }} <p-sortIcon field="name" /></th>
+          <th pSortableColumn="connectorName">{{ 'fleet.columns.connector' | translate }} <p-sortIcon field="connectorName" /></th>
+          <th pSortableColumn="connectionType">{{ 'fleet.columns.connection' | translate }} <p-sortIcon field="connectionType" /></th>
+          <th>{{ 'fleet.columns.cluster' | translate }}</th>
+          <th pSortableColumn="status">{{ 'fleet.columns.health' | translate }} <p-sortIcon field="status" /></th>
+          @if (canSeeHistory()) {
+            <th>{{ 'fleet.columns.lastAccount' | translate }}</th>
+            <th>{{ 'fleet.columns.lastEntitlement' | translate }}</th>
+          }
+          @if (hasActions()) {
+            <th class="fleet__actions-col">
+              <span class="sr-only">{{ 'fleet.columns.actions' | translate }}</span>
+            </th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #body let-source>
+        @let runs = runsFor(source);
+        <tr data-testid="source-row">
+          <td>
+            <a [routerLink]="['/sources', source.id]" class="fleet__name">{{ source.name }}</a>
+            @if (source.authoritative) {
+              <p-tag [value]="'detail.authoritative' | translate" severity="secondary" styleClass="fleet__badge" />
+            }
+          </td>
+          <td>{{ source.connectorName ?? source.type ?? ('common.none' | translate) }}</td>
+          <td>{{ source.connectionType ?? ('common.none' | translate) }}</td>
+          <td>{{ source.cluster?.name ?? ('common.none' | translate) }}</td>
+          <td>
+            @let state = healthState(source);
+            <p-tag [value]="'health.' + state | translate" [severity]="healthSeverity[state]" [attr.title]="source.status" />
+          </td>
+          @if (canSeeHistory()) {
+            <td><app-run-summary [task]="runs.account" /></td>
+            <td><app-run-summary [task]="runs.entitlement" /></td>
+          }
+          @if (hasActions()) {
+            <td class="fleet__actions-col">
+              <p-button
+                [label]="'fleet.columns.actions' | translate"
+                [ariaLabel]="'fleet.actionsFor' | translate: { name: source.name }"
+                severity="secondary"
+                [text]="true"
+                size="small"
+                data-testid="row-actions"
+                (onClick)="openRowMenu(menu, $event, source)"
+              />
+            </td>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="8">{{ (loading() ? 'common.loading' : 'fleet.empty') | translate }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+
+    <p-menu #menu [model]="rowMenu()" [popup]="true" appendTo="body" />
+  }
+</section>
+
+<app-trigger-aggregation-dialog [request]="trigger()" (closed)="trigger.set(null)" (started)="onStarted($event)" />

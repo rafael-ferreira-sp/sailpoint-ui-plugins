@@ -6,10 +6,13 @@
             "en": "aggregation-management"
         },
         "description": {
-            "en": "aggregation-management"
+            "en": "Trigger, monitor and review account and entitlement aggregations across sources."
         },
         "apiScopes": [
-            "sp:scopes:all"
+            "idn:sources:read",
+            "idn:sources:manage",
+            "idn:entitlement:manage",
+            "idn:task-management:read"
         ],
         "contentSecurityPolicies": {},
         "permissionPolicy": {},

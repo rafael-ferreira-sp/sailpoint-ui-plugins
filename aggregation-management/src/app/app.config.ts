@@ -8,6 +8,7 @@ import { provideRouter, withDisabledInitialNavigation } from '@angular/router';
 import { provideSailPoint } from '@sailpoint/angular-sdk';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
+import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom } from 'rxjs';
 
@@ -41,6 +42,8 @@ export const appConfig: ApplicationConfig = {
         options: { darkModeSelector: SPDS_DARK_MODE_SELECTOR, prefix: SPDS_THEME_PREFIX },
       },
     }),
+    // Backs <p-toast> in the app shell.
+    MessageService,
 
     // ngx-translate: fetch the active catalog (public/i18n/<lang>.json) at
     // runtime and drive the `translate` pipe. useHttpBackend issues the request

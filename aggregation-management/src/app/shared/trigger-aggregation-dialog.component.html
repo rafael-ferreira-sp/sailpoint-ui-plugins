@@ -1,0 +1,69 @@
+@let req = request();
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="onVisibleChange($event)"
+  [modal]="true"
+  [closable]="!submitting()"
+  [draggable]="false"
+  [style]="{ width: 'min(36rem, 95vw)' }"
+  [header]="req ? ('confirm.' + req.action + '.title' | translate) : ''"
+>
+  @if (req) {
+    <div class="trigger-dialog">
+      <p class="trigger-dialog__body">{{ 'confirm.' + req.action + '.body' | translate: { name: req.source.name } }}</p>
+
+      @if (alreadyRunning()) {
+        <p-message severity="warn" [text]="'confirm.alreadyRunning' | translate" />
+      }
+
+      @if (needsFile()) {
+        <label class="trigger-dialog__field">
+          <span>{{ 'confirm.fileRequired' | translate: { name: req.source.name } }}</span>
+          <input type="file" accept=".csv,text/csv" data-testid="csv-input" (change)="onFileSelected($event)" />
+        </label>
+      }
+
+      @if (needsTypedName()) {
+        <label class="trigger-dialog__field">
+          <span
+            >{{ 'confirm.unoptimized.typeToConfirm' | translate }} (<strong>{{ req.source.name }}</strong
+            >)</span
+          >
+          <input
+            pInputText
+            type="text"
+            autocomplete="off"
+            data-testid="confirm-name"
+            [ngModel]="typedName()"
+            (ngModelChange)="typedName.set($event)"
+          />
+          @if (typedName() && !nameMatches()) {
+            <small class="trigger-dialog__hint">{{ 'confirm.unoptimized.mismatch' | translate }}</small>
+          }
+        </label>
+      }
+
+      @if (error(); as message) {
+        <p-message severity="error" [text]="message" />
+      }
+    </div>
+  }
+
+  <ng-template #footer>
+    <p-button
+      [label]="'common.cancel' | translate"
+      severity="secondary"
+      [text]="true"
+      [disabled]="submitting()"
+      (onClick)="closed.emit()"
+    />
+    <p-button
+      data-testid="confirm-start"
+      [label]="(submitting() ? 'confirm.starting' : 'confirm.start') | translate"
+      [severity]="req?.action === 'unoptimized' ? 'danger' : 'primary'"
+      [disabled]="!canSubmit()"
+      [loading]="submitting()"
+      (onClick)="confirm()"
+    />
+  </ng-template>
+</p-dialog>
