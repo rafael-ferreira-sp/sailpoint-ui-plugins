@@ -55,7 +55,7 @@ npm start
 sail ui-plugins link
 ```
 
-Then open the plugin in ISC with the dev flag: `https://<tenant>.identitynow.com/ui/plugin/aggregation-command-center?spPluginDev=aggregation-command-center`.
+`sail ui-plugins link` prints the developer URL. Open that URL in ISC. It has the form `https://<tenant>/ui/plugin/<plugin-id>?spPluginDev=aggregation-command-center`, where `<plugin-id>` is the plugin instance's UUID (shown by `sail ui-plugins create` and `sail ui-plugins list`), not the alias. `<tenant>` is your tenant's web host, for example `acme.identitynow.com`.
 
 The App Shell loads `https://localhost:4200` in the plugin iframe and completes the SDK handshake. If you open `https://localhost:4200` directly, the UI renders in standalone mode with a "Not connected" banner and makes no API calls.
 
@@ -67,7 +67,7 @@ npm run build                 # output: dist/aggregation-command-center/browser
 sail ui-plugins upload        # uploads the build for the alias in sp-ui-plugin.json
 ```
 
-Run `sail ui-plugins push-manifest` whenever `sp-ui-plugin.json` changes, for example after adding an API scope. Builds use relative asset paths, so they work under the plugin's `/ui/plugin/<alias>/` route.
+Run `sail ui-plugins push-manifest` whenever `sp-ui-plugin.json` changes, for example after adding an API scope. Builds use relative asset paths, so they work under the plugin's `/ui/plugin/<plugin-id>/` route. `sail ui-plugins upload` prints the plugin's URL.
 
 ## Scripts
 
