@@ -1,0 +1,113 @@
+<section class="monitor">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title spds-h4">{{ 'monitor.heading' | translate: { kind: ('kind.' + kind() | translate) } }}</h1>
+      @if (sourceId(); as id) {
+        <a [routerLink]="['/sources', id]">{{ sourceName() ?? id }}</a>
+      }
+    </div>
+    <div class="monitor__live">
+      @if (task(); as t) {
+        <p-tag [value]="'completion.' + completionKey(t) | translate" [severity]="completionSeverity(t)" data-testid="task-status" />
+      }
+      <span class="monitor__muted">{{ (polling() ? 'monitor.polling' : 'monitor.stopped') | translate }}</span>
+    </div>
+  </header>
+
+  @if (notFound()) {
+    <p-message severity="warn" [text]="'monitor.notFound' | translate" />
+  }
+  @if (waiting()) {
+    <p-message severity="info" [text]="'monitor.waiting' | translate" />
+  }
+  @if (pollError(); as message) {
+    <p-message severity="warn" [text]="'monitor.pollError' | translate: { message }" />
+  }
+  @if (detailUnavailable()) {
+    <p-message severity="secondary" [text]="'monitor.noDetailAccess' | translate" />
+  }
+
+  <div class="monitor__grid">
+    <div class="monitor__card">
+      <dl class="monitor__facts">
+        <dt>{{ 'monitor.started' | translate }}</dt>
+        <dd>{{ (task()?.launched ?? task()?.created ?? aggregation()?.start | date: 'medium') ?? '—' }}</dd>
+        <dt>{{ 'monitor.completed' | translate }}</dt>
+        <dd>{{ (task()?.completed | date: 'medium') ?? '—' }}</dd>
+        <dt>{{ 'monitor.elapsed' | translate }}</dt>
+        <dd data-testid="elapsed">{{ elapsed() }}</dd>
+        @if (task()?.progress; as progress) {
+          <dt>{{ 'monitor.progressText' | translate }}</dt>
+          <dd>{{ progress }}</dd>
+        }
+      </dl>
+    </div>
+
+    @if (aggregation(); as agg) {
+      <div class="monitor__card" data-testid="aggregation-detail">
+        <p class="monitor__phase">
+          <strong>{{ 'monitor.phase' | translate }}:</strong> {{ 'monitor.phases.' + agg.status | translate }}
+        </p>
+        @if (agg.totalAccounts !== undefined) {
+          <div class="monitor__bar">
+            <span>{{ 'monitor.accounts' | translate }}: {{ agg.processedAccounts ?? 0 | number }} / {{ agg.totalAccounts | number }}</span>
+            <p-progressbar [value]="accountsPercent() ?? 0" [showValue]="false" />
+          </div>
+        }
+        @if (agg.totalAccountsMarkedForDeletion) {
+          <p>
+            {{ 'monitor.deletions' | translate }}: {{ agg.deletedAccounts ?? 0 | number }} /
+            {{ agg.totalAccountsMarkedForDeletion | number }}
+          </p>
+        }
+        @if (agg.totalIdentities !== undefined) {
+          <div class="monitor__bar">
+            <span
+              >{{ 'monitor.identities' | translate }}: {{ agg.processedIdentities ?? 0 | number }} /
+              {{ agg.totalIdentities | number }}</span
+            >
+            <p-progressbar [value]="identitiesPercent() ?? 0" [showValue]="false" />
+          </div>
+        }
+      </div>
+    } @else if (task()?.percentComplete !== undefined && !task()?.completionStatus) {
+      <div class="monitor__card">
+        <div class="monitor__bar">
+          <span>{{ 'monitor.percent' | translate }}</span>
+          <p-progressbar [value]="task()?.percentComplete ?? 0" />
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (counts().length > 0) {
+    <div class="monitor__card">
+      <h2 class="spds-h6">{{ 'monitor.results' | translate }}</h2>
+      <dl class="monitor__facts" data-testid="results">
+        @for (count of counts(); track count.label) {
+          <dt>{{ count.label }}</dt>
+          <dd>{{ count.value }}</dd>
+        }
+      </dl>
+    </div>
+  }
+
+  <div class="monitor__card">
+    <h2 class="spds-h6">{{ 'monitor.messages' | translate }}</h2>
+    @if (sortedMessages().length === 0) {
+      <p class="monitor__muted">{{ 'monitor.noMessages' | translate }}</p>
+    } @else {
+      <ul class="monitor__messages">
+        @for (message of sortedMessages(); track $index) {
+          <li [class]="'monitor__message monitor__message--' + (message.type ?? 'INFO')">
+            <p-tag
+              [value]="message.type ?? 'INFO'"
+              [severity]="message.type === 'ERROR' ? 'danger' : message.type === 'WARN' ? 'warn' : 'info'"
+            />
+            <span>{{ messageText(message) }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</section>

@@ -1,0 +1,29 @@
+<p-toast position="top-right" />
+<div class="shell">
+  <div class="shell-body">
+    <nav class="shell-sidenav" [attr.aria-label]="'nav.label' | translate">
+      <p-menu [model]="navigationItems" [ariaLabel]="'nav.label' | translate" [style]="{ width: '100%' }" />
+    </nav>
+
+    <main class="shell-content">
+      <header class="shell-content__header">
+        <p class="shell-content__title spds-h4">{{ 'app.title' | translate }}</p>
+        <div class="shell-content__meta">
+          <p-tag [value]="'status.' + status() | translate" [severity]="statusSeverity[status()]" />
+          @if (context(); as ctx) {
+            <span class="shell-content__context">{{ ctx.tenant.org }} &middot; {{ ctx.user.displayName }}</span>
+          }
+        </div>
+      </header>
+
+      @if (status() === 'failed') {
+        <p-message severity="warn" [text]="'app.standalone' | translate" styleClass="shell-content__banner" data-testid="standalone" />
+      }
+      @if (deprecated()) {
+        <p-message severity="warn" [text]="'app.deprecated' | translate: { endpoints: deprecated() }" styleClass="shell-content__banner" />
+      }
+
+      <router-outlet />
+    </main>
+  </div>
+</div>

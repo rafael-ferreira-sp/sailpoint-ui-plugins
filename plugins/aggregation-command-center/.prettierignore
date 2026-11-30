@@ -1,0 +1,7 @@
+dist
+.angular
+node_modules
+coverage
+src/app/core/spds-prime-theme.ts
+package-lock.json
+*.md
