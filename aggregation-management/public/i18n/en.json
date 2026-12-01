@@ -8,7 +8,8 @@
   "nav": {
     "label": "Plugin sections",
     "sources": "Sources",
-    "running": "Running aggregations"
+    "running": "Running aggregations",
+    "schedules": "Scheduled aggregations"
   },
   "status": {
     "pending": "Connecting",
@@ -44,7 +45,9 @@
   },
   "kind": {
     "account": "Account aggregation",
-    "entitlement": "Entitlement aggregation"
+    "entitlement": "Entitlement aggregation",
+    "dataset": "Dataset / resource aggregation",
+    "discovery": "Application discovery"
   },
   "fleet": {
     "heading": "Sources",
@@ -159,5 +162,101 @@
     "pollError": "Status could not be refreshed: {{message}}. Retrying.",
     "notFound": "This task was not found. It may be older than 90 days.",
     "noDetailAccess": "Detailed account progress is not available for your user level; showing task status only."
+  },
+  "schedules": {
+    "heading": "Scheduled aggregations",
+    "showingIn": "Times shown in {{zone}}",
+    "loadError": "Scheduled aggregations could not be loaded: {{message}}",
+    "progress": "Loaded {{done}} of {{total}} requests",
+    "empty": "No aggregations match these filters.",
+    "notScheduled": "Not scheduled",
+    "scheduleError": "Schedule could not be loaded",
+    "zoneUnknown": "Time zone unknown",
+    "objects": "{{count}} objects",
+    "zone": {
+      "label": "Display time zone",
+      "tenant": "Tenant",
+      "local": "Local",
+      "utc": "UTC"
+    },
+    "warnings": {
+      "orgTimeZone": "The tenant time zone could not be read (it requires the Org Admin user level). Source schedules are shown as configured, without time zone conversion, and the Tenant option shows your local time zone.",
+      "managedClusters": "Managed cluster time zones could not be read (they require the Org Admin user level). Schedules of sources that connect through a virtual appliance are shown as configured, without time zone conversion.",
+      "history": "Recent aggregation results could not be fully loaded. Last aggregation and observed schedules may be missing.",
+      "schedules": "Some source schedules could not be loaded. Those rows are marked and cannot be edited."
+    },
+    "chart": {
+      "title": "Aggregations by hour of day",
+      "configured": "Configured (manually scheduled)",
+      "observed": "Observed (inferred from runs)",
+      "dailyOnly": "Count only schedules that run every day",
+      "column": "{{hour}}: {{configured}} configured, {{observed}} observed"
+    },
+    "filters": {
+      "allTypes": "All aggregation types",
+      "allEntitlement": "Include sources with no entitlement runs",
+      "hour": "Hour {{hour}}"
+    },
+    "columns": {
+      "source": "Source",
+      "health": "Source health",
+      "type": "Aggregation type",
+      "mode": "Mode",
+      "schedule": "Schedule / frequency",
+      "lastRun": "Last aggregation"
+    },
+    "mode": {
+      "scheduled": "Scheduled",
+      "observed": "Observed",
+      "unscheduled": "Unscheduled"
+    },
+    "cron": {
+      "daily": "Daily at {{time}}",
+      "weekly": "Weekly on {{day}} at {{time}}",
+      "monthly": "Monthly on day {{day}} at {{time}}",
+      "custom": "Custom schedule"
+    },
+    "observed": {
+      "regular": "Typically around {{hours}}",
+      "irregular": "Irregular",
+      "insufficient": "Not enough runs to tell",
+      "basedOn": "Inferred from {{count}} runs in the last {{days}} days. This is an estimate, not a configured schedule.",
+      "includesManual": "Runs started by people could not be told apart from automatic ones, so all runs were used."
+    },
+    "actions": {
+      "edit": "Edit schedule",
+      "create": "Create schedule",
+      "start": "Start",
+      "editFor": "Edit the {{kind}} schedule of {{name}}",
+      "startFor": "Start {{kind}} on {{name}}"
+    },
+    "editor": {
+      "editTitle": "Edit schedule",
+      "createTitle": "Create schedule",
+      "intro": "Set when the {{kind}} of {{name}} runs.",
+      "frequency": "Frequency",
+      "preset": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "dayOfWeek": "Day of the week",
+      "dayOfMonth": "Day of the month",
+      "dayOfMonthHint": "Days 1 to 28 only, so the schedule runs every month.",
+      "time": "Time of day",
+      "zoneHint": "Runs in the source's time zone: {{zone}}.",
+      "customWarning": "This schedule does not match Daily, Weekly or Monthly. It is shown as a custom schedule. Saving replaces it with the choice below.",
+      "unchanged": "This is the current schedule.",
+      "review": "Review",
+      "back": "Back",
+      "confirmButton": "Confirm change",
+      "saving": "Saving…",
+      "confirmEdit": "Change the schedule of {{name}} from “{{from}}” to “{{to}}”? Times are in {{zone}}.",
+      "confirmCreate": "Create the schedule “{{to}}” on {{name}}? Times are in {{zone}}.",
+      "confirmNote": "Aggregations start automatically at this schedule from now on. Schedules cannot be deleted from this plugin.",
+      "saved": "{{kind}} schedule saved for {{name}}.",
+      "failed": "The schedule could not be saved: {{message}}",
+      "forbidden": "You don't have permission to change this schedule."
+    }
   }
 }

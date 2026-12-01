@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { AggregationApiService } from './aggregation-api.service';
+import { IscApiError } from './isc-api-error';
 import { IscApiService } from './isc-api.service';
 
 describe('AggregationApiService', () => {
@@ -84,5 +85,74 @@ describe('AggregationApiService', () => {
       ['getTaskStatus', { params: { id: 't' } }],
       ['getAccountAggregationStatus', { params: { id: 't' } }],
     ]);
+  });
+
+  describe('scheduled aggregations', () => {
+    const apiError = (status: number, endpoint: string) => new IscApiError({ status, endpoint, method: 'GET', url: '/x', body: undefined });
+
+    it('lists every source page', async () => {
+      const page = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `S${i}` }));
+      request.mockResolvedValueOnce({ data: page(250), totalCount: 300 }).mockResolvedValueOnce({ data: page(50), totalCount: 300 });
+      await expect(service.listAllSources()).resolves.toHaveLength(300);
+      expect(request.mock.calls.map((c) => c[1].query.offset)).toEqual([0, 250]);
+    });
+
+    it('reads schedules and treats 404 and an empty body as none', async () => {
+      request.mockResolvedValueOnce({ data: [{ type: 'ACCOUNT_AGGREGATION', cronExpression: '0 0 6 * * ?' }] });
+      await expect(service.listSourceSchedules('s1')).resolves.toEqual([{ type: 'ACCOUNT_AGGREGATION', cronExpression: '0 0 6 * * ?' }]);
+      expect(request).toHaveBeenCalledWith('listSourceSchedules', { params: { sourceId: 's1' } });
+      request.mockRejectedValueOnce(apiError(404, 'listSourceSchedules'));
+      await expect(service.listSourceSchedules('s2')).resolves.toEqual([]);
+      request.mockResolvedValueOnce({ data: undefined });
+      await expect(service.listSourceSchedules('s3')).resolves.toEqual([]);
+      request.mockRejectedValueOnce(apiError(403, 'listSourceSchedules'));
+      await expect(service.listSourceSchedules('s4')).rejects.toBeInstanceOf(IscApiError);
+    });
+
+    it('creates a schedule with POST and updates one with a JSON Patch replace', async () => {
+      request.mockResolvedValue({ data: {} });
+      await service.createSourceSchedule('s1', 'GROUP_AGGREGATION', '0 0 2 * * ?');
+      expect(request).toHaveBeenCalledWith('createSourceSchedule', {
+        params: { sourceId: 's1' },
+        body: { type: 'GROUP_AGGREGATION', cronExpression: '0 0 2 * * ?' },
+      });
+      await service.updateSourceSchedule('s1', 'ACCOUNT_AGGREGATION', '0 0 3 ? * 2');
+      expect(request).toHaveBeenLastCalledWith('updateSourceSchedule', {
+        params: { sourceId: 's1', scheduleType: 'ACCOUNT_AGGREGATION' },
+        body: [{ op: 'replace', path: '/cronExpression', value: '0 0 3 ? * 2' }],
+      });
+    });
+
+    it('reads the org config and managed clusters', async () => {
+      request.mockResolvedValueOnce({ data: { timeZone: 'America/Toronto' } }).mockResolvedValueOnce({ data: [{ id: 'c1' }] });
+      await expect(service.getOrgConfig()).resolves.toEqual({ timeZone: 'America/Toronto' });
+      await expect(service.listManagedClusters()).resolves.toEqual([{ id: 'c1' }]);
+    });
+
+    it('queries tasks by type with newest first and stops once past the window', async () => {
+      const full = (created: string) => Array.from({ length: 250 }, (_, i) => ({ id: `t${i}`, created }));
+      request.mockResolvedValueOnce({ data: full('2026-11-30T00:00:00Z') }).mockResolvedValueOnce({ data: full('2026-01-01T00:00:00Z') });
+      const tasks = await service.listTasksByTypes(['A', 'B'], { sinceMs: Date.parse('2026-11-01T00:00:00Z') });
+      expect(tasks).toHaveLength(500);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls[0][1].query).toEqual({ limit: 250, offset: 0, sorters: '-created', filters: 'type in ("A","B")' });
+    });
+
+    it('queries each type alone when the combined filter is rejected, skipping rejected types', async () => {
+      request
+        .mockRejectedValueOnce(apiError(400, 'listTaskStatus'))
+        .mockResolvedValueOnce({ data: [{ id: 'a', created: '2026-01-01T00:00:00Z' }] })
+        .mockRejectedValueOnce(apiError(400, 'listTaskStatus'))
+        .mockResolvedValueOnce({ data: [{ id: 'c', created: '2026-02-01T00:00:00Z' }] });
+      const tasks = await service.listTasksByTypes(['A', 'B', 'C']);
+      expect(tasks.map((t) => t.id)).toEqual(['c', 'a']);
+      expect(request.mock.calls.slice(1).map((c) => c[1].query.filters)).toEqual(['type in ("A")', 'type in ("B")', 'type in ("C")']);
+    });
+
+    it('rethrows errors other than a rejected type value', async () => {
+      request.mockRejectedValueOnce(apiError(403, 'listTaskStatus'));
+      await expect(service.listTasksByTypes(['A', 'B'])).rejects.toBeInstanceOf(IscApiError);
+      await expect(service.listTasksByTypes([])).resolves.toEqual([]);
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { and, co, eq, inList, isNull, ne } from './filters';
+import { IscApiError } from './isc-api-error';
 import { IscApiService } from './isc-api.service';
 import {
   TASK_TYPE_BY_KIND,
@@ -8,8 +9,12 @@ import {
   type AggregationKind,
   type LoadAccountsResult,
   type LoadEntitlementsResult,
+  type ManagedCluster,
+  type OrgConfig,
   type Page,
+  type ScheduleType,
   type Source,
+  type SourceSchedule,
   type TaskStatus,
 } from './models';
 
@@ -36,6 +41,8 @@ export interface StartedAggregation {
 }
 
 const MAX_PAGE = 250;
+/** Upper bound for fleet-wide listings: 20 pages of 250. */
+const MAX_LISTED_SOURCES = 5000;
 const HEALTHY = 'SOURCE_STATE_HEALTHY';
 
 /** Feature-facing calls for aggregations. All requests go through `IscApiService`. */
@@ -58,6 +65,19 @@ export class AggregationApiService {
       },
     });
     return { items: response.data ?? [], total: response.totalCount };
+  }
+
+  /** Every source, paged at the API maximum. Stops at `MAX_LISTED_SOURCES`. */
+  async listAllSources(): Promise<Source[]> {
+    const all: Source[] = [];
+    for (let offset = 0; offset < MAX_LISTED_SOURCES; offset += MAX_PAGE) {
+      const page = await this.listSources({ offset, limit: MAX_PAGE, sort: 'name' });
+      all.push(...page.items);
+      if (page.items.length < MAX_PAGE || (page.total !== undefined && all.length >= page.total)) {
+        break;
+      }
+    }
+    return all;
   }
 
   async getSource(id: string): Promise<Source> {
@@ -94,6 +114,53 @@ export class AggregationApiService {
     return response.data ?? [];
   }
 
+  /**
+   * Newest-first tasks of the given `type` values, up to `maxPages` pages of 250.
+   * Stops early once a page reaches back before `sinceMs`, since `created` cannot be filtered.
+   * The type values are unverified for some aggregations; if the API rejects the
+   * combined filter with 400, each value is queried alone and the rejected ones are skipped.
+   */
+  async listTasksByTypes(types: readonly string[], options: { maxPages?: number; sinceMs?: number } = {}): Promise<TaskStatus[]> {
+    if (types.length === 0) {
+      return [];
+    }
+    try {
+      return await this.pageTasksByTypes(types, options);
+    } catch (err) {
+      if (!(err instanceof IscApiError) || err.status !== 400 || types.length === 1) {
+        throw err;
+      }
+    }
+    const merged: TaskStatus[] = [];
+    for (const type of types) {
+      try {
+        merged.push(...(await this.pageTasksByTypes([type], options)));
+      } catch (err) {
+        if (!(err instanceof IscApiError) || err.status !== 400) {
+          throw err;
+        }
+      }
+    }
+    return merged.sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
+  }
+
+  private async pageTasksByTypes(types: readonly string[], options: { maxPages?: number; sinceMs?: number }): Promise<TaskStatus[]> {
+    const maxPages = options.maxPages ?? 4;
+    const tasks: TaskStatus[] = [];
+    for (let page = 0; page < maxPages; page++) {
+      const response = await this.api.request<TaskStatus[], 'listTaskStatus'>('listTaskStatus', {
+        query: { limit: MAX_PAGE, offset: page * MAX_PAGE, sorters: '-created', filters: inList('type', types) },
+      });
+      const items = response.data ?? [];
+      tasks.push(...items);
+      const oldest = Date.parse(items[items.length - 1]?.created ?? '');
+      if (items.length < MAX_PAGE || (options.sinceMs !== undefined && Number.isFinite(oldest) && oldest < options.sinceMs)) {
+        break;
+      }
+    }
+    return tasks;
+  }
+
   async getTaskStatus(id: string): Promise<TaskStatus> {
     return (await this.api.request<TaskStatus, 'getTaskStatus'>('getTaskStatus', { params: { id } })).data;
   }
@@ -102,6 +169,43 @@ export class AggregationApiService {
     return (
       await this.api.request<AccountAggregationStatus, 'getAccountAggregationStatus'>('getAccountAggregationStatus', { params: { id } })
     ).data;
+  }
+
+  /** Configured account and entitlement schedules of a source. A source with none answers `[]` or 404. */
+  async listSourceSchedules(sourceId: string): Promise<SourceSchedule[]> {
+    try {
+      const response = await this.api.request<SourceSchedule[], 'listSourceSchedules'>('listSourceSchedules', { params: { sourceId } });
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (err) {
+      if (err instanceof IscApiError && err.status === 404) {
+        return [];
+      }
+      throw err;
+    }
+  }
+
+  /** Creates the schedule of a type that has none yet. Use `updateSourceSchedule` when one exists. */
+  async createSourceSchedule(sourceId: string, type: ScheduleType, cronExpression: string): Promise<void> {
+    await this.api.request<unknown, 'createSourceSchedule'>('createSourceSchedule', {
+      params: { sourceId },
+      body: { type, cronExpression },
+    });
+  }
+
+  async updateSourceSchedule(sourceId: string, type: ScheduleType, cronExpression: string): Promise<void> {
+    await this.api.request<unknown, 'updateSourceSchedule'>('updateSourceSchedule', {
+      params: { sourceId, scheduleType: type },
+      body: [{ op: 'replace', path: '/cronExpression', value: cronExpression }],
+    });
+  }
+
+  async getOrgConfig(): Promise<OrgConfig> {
+    return (await this.api.request<OrgConfig, 'getOrgConfig'>('getOrgConfig', {})).data ?? {};
+  }
+
+  async listManagedClusters(): Promise<ManagedCluster[]> {
+    const response = await this.api.request<ManagedCluster[], 'listManagedClusters'>('listManagedClusters', { query: { limit: MAX_PAGE } });
+    return Array.isArray(response.data) ? response.data : [];
   }
 
   async startAccountAggregation(sourceId: string, options: StartAggregationOptions = {}): Promise<StartedAggregation> {

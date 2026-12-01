@@ -25,6 +25,8 @@ export interface EndpointDefinition {
 
 const SOURCE_MANAGERS = ['ORG_ADMIN', 'SOURCE_ADMIN', 'SOURCE_SUBADMIN'] as const satisfies readonly UserLevel[];
 
+const ORG_ADMIN_ONLY = ['ORG_ADMIN'] as const satisfies readonly UserLevel[];
+
 const TASK_READERS = [
   'ORG_ADMIN',
   'HELPDESK',
@@ -72,6 +74,28 @@ export const API_ENDPOINTS = {
     scopes: ['idn:entitlement:manage'],
     userLevels: SOURCE_MANAGERS,
   },
+  listSourceSchedules: {
+    service: 'sources',
+    method: 'GET',
+    path: '/{sourceId}/schedules',
+    scopes: ['idn:sources:read', 'idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  createSourceSchedule: {
+    service: 'sources',
+    method: 'POST',
+    path: '/{sourceId}/schedules',
+    scopes: ['idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  updateSourceSchedule: {
+    service: 'sources',
+    method: 'PATCH',
+    path: '/{sourceId}/schedules/{scheduleType}',
+    contentType: 'application/json-patch+json',
+    scopes: ['idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
   getAccountAggregationStatus: {
     service: 'accountAggregations',
     method: 'GET',
@@ -92,6 +116,21 @@ export const API_ENDPOINTS = {
     path: '/{id}',
     scopes: ['idn:task-management:read', 'idn:task-management:write'],
     userLevels: TASK_READERS,
+  },
+  // Time zone sources for the schedule views. Both are Org Admin only; a 403 degrades to a fallback time zone.
+  getOrgConfig: {
+    service: 'orgConfig',
+    method: 'GET',
+    path: '',
+    scopes: ['idn:org-configs:read', 'idn:org-configs:manage'],
+    userLevels: ORG_ADMIN_ONLY,
+  },
+  listManagedClusters: {
+    service: 'managedClusters',
+    method: 'GET',
+    path: '',
+    scopes: ['idn:remote-client:read', 'idn:remote-client:manage'],
+    userLevels: ORG_ADMIN_ONLY,
   },
 } as const satisfies Record<string, EndpointDefinition>;
 

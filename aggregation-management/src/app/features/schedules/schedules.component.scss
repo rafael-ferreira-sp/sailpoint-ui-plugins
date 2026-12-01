@@ -1,0 +1,71 @@
+.schedules {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &__progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: var(--spds-content-background);
+    border: 1px solid var(--spds-content-border-color);
+    border-radius: 0.5rem;
+  }
+
+  &__panel-title {
+    margin: 0;
+  }
+
+  &__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &__search {
+    min-width: 16rem;
+  }
+
+  &__name {
+    font-weight: 600;
+    color: var(--spds-branding-active-link-color, inherit);
+  }
+
+  &__text {
+    border-bottom: 1px dotted transparent;
+  }
+
+  &__run {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  &__actions-col {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+}

@@ -4,6 +4,7 @@ A full-page UI plugin for SailPoint Identity Security Cloud (ISC), scaffolded wi
 
 - Review the source fleet's health and last aggregation results.
 - Start account and entitlement aggregations, with a confirmation pop-up for each.
+- See and change when aggregations run, with a 24-hour view of the load on the tenant.
 - Watch running aggregations live.
 
 The scaffold's build setup, manifest, SDK wiring (`SailpointPluginService`, `provideSailPoint()`), SPDS PrimeNG theme and ngx-translate setup are unchanged. See [`SAILPOINT_PLUGIN_GUIDE_ANGULAR.md`](./SAILPOINT_PLUGIN_GUIDE_ANGULAR.md) for the SDK, manifest, local development and deployment reference.
@@ -14,6 +15,7 @@ The scaffold's build setup, manifest, SDK wiring (`SailpointPluginService`, `pro
 | ---------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Sources                      | `/`           | Server-paged, sortable source grid with name search and a health filter. It shows the last account and entitlement aggregation per source, refreshed every 30 s, and a row menu to start aggregations. |
 | Source detail                | `/sources/:id` | Source facts, action buttons and the 20 most recent runs of each kind.                                                                                                                                      |
+| Scheduled aggregations       | `/schedules`  | 24-hour load chart and a table of every source's aggregation schedules, with edit and start actions. See [Scheduled aggregations](#scheduled-aggregations). |
 | Running aggregations         | `/tasks`      | Board of in-progress account and entitlement aggregations across the tenant, refreshed every 20 s.                                                                                                           |
 | Live monitor                 | `/tasks/:id`  | Phase, progress bars, results and messages for one aggregation. Polls every 5 s for the first 2 min, then every 10 s, then every 30 s after 10 min. Stops when the task finishes.                             |
 
@@ -22,6 +24,37 @@ Every trigger opens a confirmation pop-up:
 - **Aggregate accounts / entitlements:** explains that removed accounts or entitlements are deleted from ISC. It warns if an aggregation of that kind is already running on the source.
 - **Re-aggregate all accounts (unoptimized):** the destructive option. You must type the source name exactly to enable the button.
 - **Delimited-file sources:** you must choose a CSV before starting.
+
+## Scheduled aggregations
+
+The **Scheduled aggregations** tab (`/schedules`) shows when aggregations run across the fleet.
+
+**Table.** One row per source and aggregation type: source name, source health, aggregation type, mode flag, schedule or frequency, and last aggregation (status, time, number of aggregated objects, `-` when a run reports no count). File sources are skipped. Filter by name, type, health, or by clicking an hour in the chart.
+
+| Mode flag     | Applies to                            | Where the schedule comes from                                                                                       |
+| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Scheduled** | Account and entitlement aggregation   | The source's configured schedule (`GET /sources/v1/{id}/schedules`). Can be edited here.                            |
+| **Unscheduled** | Account and entitlement aggregation | The source has no schedule. A schedule can be created here. It is never shown as Observed.                          |
+| **Observed**  | Dataset/resource aggregation, application discovery | Inferred from the start times of recent runs (last 30 days, from `task-status`). These types cannot be scheduled through the API, so there is nothing to edit or start. |
+
+An observed schedule is an estimate ("Typically around 04:00, 16:00", with the run count in a tooltip). Runs started by people are left out when the `launcher` tells them apart. Scattered runs read "Irregular" and fewer than three runs read "Not enough runs to tell"; neither is drawn on the chart.
+
+**24-hour chart.** Plain CSS, no chart library. One column per hour of the day in the selected display time zone, stacked in two colors: configured (manually scheduled) and observed. A schedule counts once per hour it touches, however often it fires within it. Weekly and monthly schedules count in their hour too; tick "Count only schedules that run every day" to leave them out.
+
+**Time zones.** Pick Tenant, Local or UTC. A cron has no time zone of its own; it runs in the zone of the source's execution environment, and the chart converts it to the display zone:
+
+- SaaS sources run in the org time zone (`GET /org-config/v1`, follows daylight saving).
+- VA-connected sources (`source.cluster` set) run in the VA cluster's fixed `gmtOffset` (`GET /managed-clusters/v1`, no daylight saving).
+
+Both calls are Org Admin only. If a user lacks the level, or the call returns `403`, a warning banner explains it, schedules are shown as configured without conversion, and the Tenant option shows the local zone.
+
+**Schedule editor.** Presets only: **Daily** (time of day), **Weekly** (day of week and time), **Monthly** (day 1-28 and time). There is no raw cron input and no delete. Cron is shown as friendly text ("Weekly on Monday at 06:00") everywhere. A cron that matches no preset, for example several runs a day, reads **Custom schedule**, with the raw expression in a tooltip; saving a preset overwrites it. The editor `PATCH`es an existing schedule (JSON Patch replace of `/cronExpression`) and `POST`s a new one when the source has none. Weekly crons are written with Quartz day numbers (`1` = Sunday).
+
+**Confirmation.** Every change goes through a confirmation pop-up: the editor has a review step that shows the old and new schedule before anything is sent, and **Start** opens the same confirmation dialog as the Sources page. **Start** is offered for account and entitlement rows only. There is no task cancellation anywhere in the plugin.
+
+**Loading.** Sources are listed first, then a pool of 4 requests loads schedules (one call per source), last runs (batches of 20 sources), observed dataset and discovery runs, the org time zone and the cluster offsets. The table renders as results arrive and a progress bar shows how many requests are done. Results are cached in memory for 5 minutes; **Refresh** bypasses the cache. A `429` is retried by the HTTP client, honouring `Retry-After`.
+
+**Tuning knobs for unverified values** (see [Not yet verified](#not-yet-verified-against-a-tenant)): `OBSERVED_TASK_TYPES` and `AUTOMATIC_LAUNCHER_PATTERN` in [`src/app/features/schedules/aggregation-types.ts`](src/app/features/schedules/aggregation-types.ts).
 
 ### Who sees what
 
@@ -37,7 +70,7 @@ These defaults come from each endpoint's `userLevels` in [`src/app/api/endpoints
 
 ## API scopes
 
-The manifest keeps the scaffold's `sp:scopes:all` on purpose. The plugin token only narrows the signed-in user's own access, so this never grants more than the user has. The minimum scopes Phase 1 needs, should the manifest be narrowed later, are `idn:sources:read`, `idn:sources:manage`, `idn:entitlement:manage` and `idn:task-management:read`. The registry spec checks that every endpoint is covered by this list and that the manifest grants it, directly or through `sp:scopes:all`.
+The manifest keeps the scaffold's `sp:scopes:all` on purpose. The plugin token only narrows the signed-in user's own access, so this never grants more than the user has. The minimum scopes the plugin needs, should the manifest be narrowed later, are `idn:sources:read`, `idn:sources:manage`, `idn:entitlement:manage` and `idn:task-management:read`, plus `idn:org-configs:read` and `idn:remote-client:read` for the Scheduled aggregations time zones (both Org Admin only). The registry spec checks that every endpoint is covered by this list and that the manifest grants it, directly or through `sp:scopes:all`.
 
 ## Prerequisites
 
@@ -103,11 +136,16 @@ src/app/
     sailpoint-plugin.service.ts  SDK singleton, handshake, getToken(), tenant API URL
     permissions.service.ts       Capability + 403 based gating
     poller.ts                    Sequential polling with backoff and tab-visibility pause
+    concurrency.ts               Bounded-concurrency job runner
+    ttl-cache.ts                 In-memory TTL cache with shared in-flight loads
   shared/                      Confirmation dialog, run summary cell, display helpers
+    cron.ts                    Quartz cron parser, presets, friendly formatter, hour bucketing
+    time-zone.ts               Zone offsets, display zone resolution, conversion
   features/
     fleet/                     Sources grid
     source-detail/             Source page
     tasks/                     Running board and live monitor
+    schedules/                 Scheduled aggregations: loader, rows, chart, schedule editor, observed inference
 ```
 
 ## API versions and the endpoint registry
@@ -161,7 +199,7 @@ await this.api.request<Source, 'getSource'>('getSource', { params: { id } });
 ### Adding an endpoint
 
 1. Add the entry to `API_ENDPOINTS`, adding its service to `API_SERVICES` first if it's new.
-2. Make sure the manifest grants one of its scopes. Today `apiScopes` is `sp:scopes:all`, which the team kept on purpose, so nothing changes there. If you later narrow it, `sail ui-plugins push-manifest` must follow. A test fails if an endpoint's scopes aren't covered by the Phase 1 minimum list in `endpoint-registry.spec.ts`, so extend that list when you add an endpoint that needs a new scope.
+2. Make sure the manifest grants one of its scopes. Today `apiScopes` is `sp:scopes:all`, which the team kept on purpose, so nothing changes there. If you later narrow it, `sail ui-plugins push-manifest` must follow. A test fails if an endpoint's scopes aren't covered by the minimum list in `endpoint-registry.spec.ts`, so extend that list when you add an endpoint that needs a new scope.
 3. Add a method to a feature-facing service such as `AggregationApiService`.
 
 ### Deprecation
@@ -181,11 +219,13 @@ When a response carries `X-Deprecated: true`, the client logs a warning once per
 
 ## Testing
 
-`npm test` runs about 90 unit tests:
+`npm test` runs about 190 unit tests:
 
 - the version registry and resolver, including type-level param checks;
 - the fetch wrapper's retry, header and error behaviour;
 - filters, permissions and polling;
+- the cron parser, presets and formatter, time zone conversion, hour bucketing and observed-schedule inference;
+- the schedule loader (bounded concurrency, TTL cache, `403` fallbacks), the schedule editor (`PATCH` vs `POST`, confirmation step) and the tab itself;
 - the confirmation dialog rules, fleet gating, the monitor's terminal and 404 handling, and the app shell banners.
 
 Tests use stubbed SDK context and API services. Nothing calls a tenant.
@@ -202,3 +242,16 @@ These parts are built from the API specification and still need checking in a re
 - `X-Deprecated` responses.
 - The token's effective scopes.
 - Theme, routing and handshake inside the App Shell.
+
+### Scheduled aggregations tab
+
+Built from the API specification, with these still to be checked in a tenant:
+
+- **Task-status `type` values** of dataset/resource aggregations and application discovery runs. Only `SOURCE_APPLICATION_DISCOVERY`, `APPLICATION_DISCOVERY`, `MACHINE_IDENTITY_AGGREGATION` and `AI_AGENT_AGGREGATION` are documented; `DATASET_AGGREGATION` and `RESOURCE_AGGREGATION` are guesses. All are in `OBSERVED_TASK_TYPES`. If the tenant rejects the combined `type in (...)` filter with `400`, each value is queried on its own and rejected values are skipped. Tasks are classified by `type`, task definition name or a keyword match, so a wrong guess shows up as missing Observed rows rather than an error.
+- **`launcher` values** of automatic dataset and discovery runs, used to leave manual runs out of an observed schedule. `AUTOMATIC_LAUNCHER_PATTERN` treats a launcher that looks like the platform as automatic and anything else as a person. If that leaves too few runs, all runs are used and the tooltip says so.
+- **Whether dataset and discovery runs report counts** (`attributes.total` or similar). The column shows `-` when a run reports none.
+- **How dataset and discovery tasks map to sources:** the plugin matches `target.id`, then `target.name`, as the Sources page does.
+- **Cron shape:** whether `POST`/`PATCH .../schedules` accept the 6-field expressions with numeric weekdays this plugin writes (`0 30 7 ? * 2`), and what an unscheduled source answers on `GET .../schedules` (`200 []` is assumed; `404` is treated the same).
+- **`gmtOffset`:** that `GET /managed-clusters/v1` returns `configuration.gmtOffset` for every cluster a source references. Without it, that source's cron hours are plotted unshifted.
+- **Org Admin only time zone calls:** the `403` fallback and banner as a Source Admin.
+- **Entitlement rows:** there is no flag for "supports entitlement aggregation", so an entitlement row is listed only when the source has an entitlement schedule or a recent entitlement run. Tick "Include sources with no entitlement runs" to create a first schedule.
