@@ -6,6 +6,7 @@ export const routes: Routes = [
     path: 'sources/:id',
     loadComponent: () => import('./features/source-detail/source-detail.component').then((m) => m.SourceDetailComponent),
   },
+  { path: 'schedules', loadComponent: () => import('./features/schedules/schedules.component').then((m) => m.SchedulesComponent) },
   { path: 'tasks', loadComponent: () => import('./features/tasks/running-tasks.component').then((m) => m.RunningTasksComponent) },
   { path: 'tasks/:id', loadComponent: () => import('./features/tasks/task-monitor.component').then((m) => m.TaskMonitorComponent) },
   { path: '**', redirectTo: '' },

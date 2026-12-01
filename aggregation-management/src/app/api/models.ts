@@ -70,6 +70,12 @@ export interface TaskStatus {
   readonly attributes?: Readonly<Record<string, unknown>>;
   readonly progress?: string | null;
   readonly percentComplete?: number;
+  readonly parentName?: string | null;
+  readonly taskDefinitionSummary?: {
+    readonly uniqueName?: string;
+    readonly parentName?: string | null;
+    readonly description?: string;
+  } | null;
 }
 
 /** 202 body of `load-accounts`. */
@@ -105,6 +111,26 @@ export const TASK_TYPE_BY_KIND: Readonly<Record<AggregationKind, string>> = {
   account: 'CLOUD_ACCOUNT_AGGREGATION',
   entitlement: 'CLOUD_GROUP_AGGREGATION',
 };
+
+/** Schedule types the sources `/schedules` API accepts. */
+export type ScheduleType = 'ACCOUNT_AGGREGATION' | 'GROUP_AGGREGATION';
+
+export interface SourceSchedule {
+  readonly type: ScheduleType | string;
+  readonly cronExpression: string;
+}
+
+export interface OrgConfig {
+  /** IANA name, e.g. `America/Toronto`. */
+  readonly timeZone?: string;
+}
+
+export interface ManagedCluster {
+  readonly id: string;
+  readonly name?: string;
+  /** Untyped in the spec. `gmtOffset` (e.g. `-5`) is the zone VA-connected schedules run in. */
+  readonly configuration?: Readonly<Record<string, string | number | null>> | null;
+}
 
 export interface Page<T> {
   readonly items: readonly T[];

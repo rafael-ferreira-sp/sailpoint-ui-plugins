@@ -1,0 +1,32 @@
+<div class="chart" role="group" [attr.aria-label]="'schedules.chart.title' | translate">
+  <div class="chart__y" aria-hidden="true">
+    <span>{{ max() }}</span>
+    <span>0</span>
+  </div>
+  <div class="chart__plot">
+    @for (bucket of buckets(); track bucket.hour) {
+      <button
+        type="button"
+        class="chart__col"
+        [class.chart__col--selected]="selectedHour() === bucket.hour"
+        [attr.aria-pressed]="selectedHour() === bucket.hour"
+        [attr.aria-label]="label(bucket)"
+        [attr.title]="label(bucket)"
+        [attr.data-testid]="'hour-' + bucket.hour"
+        (click)="toggle(bucket.hour)"
+      >
+        <span class="chart__stack">
+          <span class="chart__bar chart__bar--configured" [style.height.%]="percent(bucket.configured)"></span>
+          <span class="chart__bar chart__bar--observed" [style.height.%]="percent(bucket.observed)"></span>
+        </span>
+        <span class="chart__hour" aria-hidden="true">{{ bucket.hour }}</span>
+      </button>
+    }
+  </div>
+</div>
+<div class="chart__legend">
+  <span class="chart__key"
+    ><span class="chart__swatch chart__swatch--configured"></span>{{ 'schedules.chart.configured' | translate }}</span
+  >
+  <span class="chart__key"><span class="chart__swatch chart__swatch--observed"></span>{{ 'schedules.chart.observed' | translate }}</span>
+</div>

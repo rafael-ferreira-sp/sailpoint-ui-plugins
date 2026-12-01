@@ -10,12 +10,17 @@ import {
 } from './endpoint-resolver';
 import { API_ENDPOINTS, type EndpointKey } from './endpoints';
 
-/** Narrowest scope set the Phase 1 endpoints need. The manifest may grant `sp:scopes:all` instead. */
-const PHASE_1_MINIMUM_SCOPES: readonly string[] = [
+/**
+ * Narrowest scope set the endpoints need (Phase 1 plus the Scheduled aggregations
+ * tab). The manifest may grant `sp:scopes:all` instead.
+ */
+const MINIMUM_SCOPES: readonly string[] = [
   'idn:sources:read',
   'idn:sources:manage',
   'idn:entitlement:manage',
   'idn:task-management:read',
+  'idn:org-configs:read',
+  'idn:remote-client:read',
 ];
 const BROAD_SCOPE = 'sp:scopes:all';
 
@@ -28,16 +33,21 @@ function withServices(overrides: Partial<ServiceRegistry>): RegistryConfig {
 describe('API version registry', () => {
   it('resolves every endpoint to the per-service versioned path', () => {
     const urls = Object.fromEntries(
-      ALL_KEYS.map((key) => [key, resolveWithRegistry(DEFAULT_REGISTRY, key, { id: 'X', sourceId: 'X' }).url]),
+      ALL_KEYS.map((key) => [key, resolveWithRegistry(DEFAULT_REGISTRY, key, { id: 'X', sourceId: 'X', scheduleType: 'T' }).url]),
     );
     expect(urls).toEqual({
       listSources: '/sources/v1',
       getSource: '/sources/v1/X',
       startAccountAggregation: '/sources/v1/X/load-accounts',
       startEntitlementAggregation: '/sources/v1/X/load-entitlements',
+      listSourceSchedules: '/sources/v1/X/schedules',
+      createSourceSchedule: '/sources/v1/X/schedules',
+      updateSourceSchedule: '/sources/v1/X/schedules/T',
       getAccountAggregationStatus: '/account-aggregations/v1/X/status',
       listTaskStatus: '/task-status/v1',
       getTaskStatus: '/task-status/v1/X',
+      getOrgConfig: '/org-config/v1',
+      listManagedClusters: '/managed-clusters/v1',
     });
   });
 
@@ -99,23 +109,37 @@ describe('API version registry', () => {
     expect(resolveEndpoint('startEntitlementAggregation', { sourceId: 'a' }).url).toBe('/sources/v1/a/load-entitlements');
   });
 
+  it('patches schedules as JSON Patch and offers no delete and patches nothing but schedules', () => {
+    expect(API_ENDPOINTS.updateSourceSchedule.method).toBe('PATCH');
+    expect(API_ENDPOINTS.updateSourceSchedule.contentType).toBe('application/json-patch+json');
+    expect(API_ENDPOINTS.createSourceSchedule.method).toBe('POST');
+    const methodOf = (key: EndpointKey): string => API_ENDPOINTS[key].method;
+    expect(ALL_KEYS.filter((key) => methodOf(key) === 'DELETE')).toEqual([]);
+    expect(ALL_KEYS.filter((key) => key !== 'updateSourceSchedule' && methodOf(key) === 'PATCH')).toEqual([]);
+  });
+
+  it('keeps the org time zone and managed cluster reads Org Admin only', () => {
+    expect(API_ENDPOINTS.getOrgConfig.userLevels).toEqual(['ORG_ADMIN']);
+    expect(API_ENDPOINTS.listManagedClusters.userLevels).toEqual(['ORG_ADMIN']);
+  });
+
   it('only references configured services', () => {
     for (const key of ALL_KEYS) {
       expect(API_SERVICES[API_ENDPOINTS[key].service]).toBeDefined();
     }
   });
 
-  it('lists a Phase 1 minimum scope as an authorizing scope for every endpoint', () => {
+  it('lists a minimum scope as an authorizing scope for every endpoint', () => {
     const unlisted = ALL_KEYS.filter((key) => {
       const scopes: readonly string[] = API_ENDPOINTS[key].scopes;
-      return scopes.length > 0 && !scopes.some((scope) => PHASE_1_MINIMUM_SCOPES.includes(scope));
+      return scopes.length > 0 && !scopes.some((scope) => MINIMUM_SCOPES.includes(scope));
     });
     expect(unlisted).toEqual([]);
   });
 
-  it('has a manifest that grants every Phase 1 minimum scope, directly or through sp:scopes:all', () => {
+  it('has a manifest that grants every minimum scope, directly or through sp:scopes:all', () => {
     const granted = new Set(manifest.manifest.apiScopes);
-    const missing = granted.has(BROAD_SCOPE) ? [] : PHASE_1_MINIMUM_SCOPES.filter((scope) => !granted.has(scope));
+    const missing = granted.has(BROAD_SCOPE) ? [] : MINIMUM_SCOPES.filter((scope) => !granted.has(scope));
     expect(missing).toEqual([]);
   });
 

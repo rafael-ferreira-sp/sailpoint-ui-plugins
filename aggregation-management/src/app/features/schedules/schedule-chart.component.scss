@@ -1,0 +1,111 @@
+:host {
+  --chart-configured: var(--spds-branding-active-link-color, #0073e6);
+  --chart-observed: #e08a00;
+
+  display: block;
+}
+
+.chart {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+
+  &__y {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-bottom: 1.25rem;
+    color: var(--spds-text-muted-color);
+    font-size: var(--spds-font-size-sm);
+    text-align: right;
+    min-width: 1.5rem;
+  }
+
+  &__plot {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 2px;
+    height: 9rem;
+    border-bottom: 1px solid var(--spds-content-border-color);
+  }
+
+  &__col {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    padding: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    cursor: pointer;
+    color: inherit;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--spds-surface-200, rgba(0, 0, 0, 0.05));
+    }
+
+    &--selected {
+      border-color: var(--chart-configured);
+      background: var(--spds-surface-200, rgba(0, 0, 0, 0.05));
+    }
+  }
+
+  &__stack {
+    display: flex;
+    flex: 1;
+    flex-direction: column-reverse;
+    justify-content: flex-start;
+  }
+
+  &__bar {
+    display: block;
+    width: 100%;
+
+    &--configured {
+      background: var(--chart-configured);
+    }
+
+    &--observed {
+      background: var(--chart-observed);
+    }
+  }
+
+  &__hour {
+    color: var(--spds-text-muted-color);
+    font-size: 0.65rem;
+    line-height: 1rem;
+    text-align: center;
+  }
+
+  &__legend {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    color: var(--spds-text-muted-color);
+    font-size: var(--spds-font-size-sm);
+  }
+
+  &__key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  &__swatch {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+
+    &--configured {
+      background: var(--chart-configured);
+    }
+
+    &--observed {
+      background: var(--chart-observed);
+    }
+  }
+}

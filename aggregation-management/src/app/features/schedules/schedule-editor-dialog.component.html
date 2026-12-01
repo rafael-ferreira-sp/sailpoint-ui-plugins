@@ -1,0 +1,125 @@
+@let req = request();
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="onVisibleChange($event)"
+  [modal]="true"
+  [closable]="!submitting()"
+  [draggable]="false"
+  [style]="{ width: 'min(34rem, 95vw)' }"
+  [header]="(isCreate() ? 'schedules.editor.createTitle' : 'schedules.editor.editTitle') | translate"
+>
+  @if (req) {
+    <div class="editor">
+      <p class="editor__intro">
+        {{ 'schedules.editor.intro' | translate: { kind: 'kind.' + req.kind | translate, name: req.source.name } }}
+      </p>
+
+      @if (step() === 'edit') {
+        @if (isCustom()) {
+          <p-message severity="warn" [text]="'schedules.editor.customWarning' | translate" data-testid="custom-warning" />
+        }
+
+        <div class="editor__field">
+          <span id="editor-preset-label" class="editor__label">{{ 'schedules.editor.frequency' | translate }}</span>
+          <p-select
+            [options]="presetOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="presetKind()"
+            (ngModelChange)="presetKind.set($event)"
+            ariaLabelledBy="editor-preset-label"
+            data-testid="preset-select"
+          />
+        </div>
+
+        @if (presetKind() === 'weekly') {
+          <div class="editor__field">
+            <span id="editor-dow-label" class="editor__label">{{ 'schedules.editor.dayOfWeek' | translate }}</span>
+            <p-select
+              [options]="dayOfWeekOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="dayOfWeek()"
+              (ngModelChange)="dayOfWeek.set($event)"
+              ariaLabelledBy="editor-dow-label"
+            />
+          </div>
+        }
+
+        @if (presetKind() === 'monthly') {
+          <div class="editor__field">
+            <span id="editor-dom-label" class="editor__label">{{ 'schedules.editor.dayOfMonth' | translate }}</span>
+            <p-select
+              [options]="dayOfMonthOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="dayOfMonth()"
+              (ngModelChange)="dayOfMonth.set($event)"
+              ariaLabelledBy="editor-dom-label"
+            />
+            <small class="muted">{{ 'schedules.editor.dayOfMonthHint' | translate }}</small>
+          </div>
+        }
+
+        <div class="editor__field">
+          <label for="editor-time" class="editor__label">{{ 'schedules.editor.time' | translate }}</label>
+          <input
+            id="editor-time"
+            class="editor__time"
+            type="time"
+            step="60"
+            data-testid="time-input"
+            [value]="time()"
+            (input)="setTime($any($event.target).value)"
+          />
+          <small class="muted">{{ 'schedules.editor.zoneHint' | translate: { zone: req.zoneLabel } }}</small>
+        </div>
+
+        @if (!canSave()) {
+          <p-message severity="warn" [text]="'schedules.editor.forbidden' | translate" />
+        }
+        @if (unchanged()) {
+          <small class="muted">{{ 'schedules.editor.unchanged' | translate }}</small>
+        }
+      } @else {
+        <p class="editor__summary" data-testid="confirm-body">
+          {{
+            (isCreate() ? 'schedules.editor.confirmCreate' : 'schedules.editor.confirmEdit')
+              | translate: { name: req.source.name, from: fromText(), to: toText(), zone: req.zoneLabel }
+          }}
+        </p>
+        <p class="muted">{{ 'schedules.editor.confirmNote' | translate }}</p>
+      }
+
+      @if (error(); as message) {
+        <p-message severity="error" [text]="message" />
+      }
+    </div>
+  }
+
+  <ng-template #footer>
+    @if (step() === 'edit') {
+      <p-button [label]="'common.cancel' | translate" severity="secondary" [text]="true" (onClick)="closed.emit()" />
+      <p-button
+        data-testid="review-schedule"
+        [label]="'schedules.editor.review' | translate"
+        [disabled]="!canReview() || !canSave()"
+        (onClick)="review()"
+      />
+    } @else {
+      <p-button
+        [label]="'schedules.editor.back' | translate"
+        severity="secondary"
+        [text]="true"
+        [disabled]="submitting()"
+        (onClick)="back()"
+      />
+      <p-button
+        data-testid="confirm-schedule"
+        [label]="(submitting() ? 'schedules.editor.saving' : 'schedules.editor.confirmButton') | translate"
+        [loading]="submitting()"
+        (onClick)="confirm()"
+      />
+    }
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,26 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  &__intro,
+  &__summary {
+    margin: 0;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  &__label {
+    font-weight: 600;
+  }
+
+  &__time {
+    width: 10rem;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+  }
+}

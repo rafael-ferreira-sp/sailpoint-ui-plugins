@@ -5,6 +5,7 @@ import {
   healthState,
   isFileSource,
   isTerminal,
+  objectCount,
   resultCounts,
   taskDuration,
 } from './display';
@@ -58,5 +59,15 @@ describe('display helpers', () => {
     expect(isFileSource({ connectionType: 'file' })).toBe(true);
     expect(isFileSource({ connectionType: 'direct' })).toBe(false);
     expect(isFileSource({})).toBe(false);
+  });
+
+  it('reads the number of aggregated objects and shows nothing when a run reports none', () => {
+    expect(objectCount({ attributes: { total: 120 } })).toBe(120);
+    expect(objectCount({ attributes: { total: '45' } })).toBe(45);
+    expect(objectCount({ attributes: { totalObjects: 0 } })).toBe(0);
+    expect(objectCount({ attributes: { created: 3 } })).toBeUndefined();
+    expect(objectCount({ attributes: { total: 'many' } })).toBeUndefined();
+    expect(objectCount({ attributes: { total: -1 } })).toBeUndefined();
+    expect(objectCount({})).toBeUndefined();
   });
 });

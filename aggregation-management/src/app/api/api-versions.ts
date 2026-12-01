@@ -31,6 +31,8 @@ export const API_SERVICES = {
   sources: { basePath: 'sources', version: 'v1' },
   accountAggregations: { basePath: 'account-aggregations', version: 'v1' },
   taskStatus: { basePath: 'task-status', version: 'v1' },
+  orgConfig: { basePath: 'org-config', version: 'v1' },
+  managedClusters: { basePath: 'managed-clusters', version: 'v1' },
 } as const satisfies Record<string, ServiceConfig>;
 
 export type ServiceKey = keyof typeof API_SERVICES;

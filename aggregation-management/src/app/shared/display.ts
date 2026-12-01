@@ -94,6 +94,25 @@ export function resultCounts(task: Pick<TaskStatus, 'returns' | 'attributes'>): 
   return COUNT_ATTRIBUTES.filter((name) => typeof attributes[name] === 'number').map((name) => ({ label: name, value: attributes[name] }));
 }
 
+const OBJECT_COUNT_ATTRIBUTES = ['total', 'totalObjects', 'objectsAggregated', 'count'] as const;
+
+/**
+ * Number of objects a run aggregated, when it reports one. Account and entitlement
+ * runs report `total`; dataset and discovery runs may not, so this returns
+ * `undefined` rather than guessing.
+ */
+export function objectCount(task: Pick<TaskStatus, 'returns' | 'attributes'>): number | undefined {
+  const attributes = task.attributes ?? {};
+  for (const name of OBJECT_COUNT_ATTRIBUTES) {
+    const value = attributes[name];
+    const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+    if (typeof number === 'number' && Number.isFinite(number) && number >= 0) {
+      return number;
+    }
+  }
+  return undefined;
+}
+
 /** Short `created 4 · updated 2 · deleted 1` summary for tables. */
 export function changeSummary(task: Pick<TaskStatus, 'returns' | 'attributes'>): string {
   const counts = resultCounts(task).filter((c) => ['created', 'updated', 'deleted'].includes(c.label));
