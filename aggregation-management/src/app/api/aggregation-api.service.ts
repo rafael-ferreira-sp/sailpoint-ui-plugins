@@ -144,12 +144,25 @@ export class AggregationApiService {
     return merged.sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
   }
 
-  private async pageTasksByTypes(types: readonly string[], options: { maxPages?: number; sinceMs?: number }): Promise<TaskStatus[]> {
+  /**
+   * Newest-first tasks of any type, up to `maxPages` pages of 250, stopping once a page reaches
+   * back before `sinceMs`. For callers that classify tasks themselves because the `type` value is
+   * not known in advance.
+   */
+  async listRecentTasks(options: { maxPages?: number; sinceMs?: number } = {}): Promise<TaskStatus[]> {
+    return this.pageTasks(undefined, options);
+  }
+
+  private pageTasksByTypes(types: readonly string[], options: { maxPages?: number; sinceMs?: number }): Promise<TaskStatus[]> {
+    return this.pageTasks(inList('type', types), options);
+  }
+
+  private async pageTasks(filters: string | undefined, options: { maxPages?: number; sinceMs?: number }): Promise<TaskStatus[]> {
     const maxPages = options.maxPages ?? 4;
     const tasks: TaskStatus[] = [];
     for (let page = 0; page < maxPages; page++) {
       const response = await this.api.request<TaskStatus[], 'listTaskStatus'>('listTaskStatus', {
-        query: { limit: MAX_PAGE, offset: page * MAX_PAGE, sorters: '-created', filters: inList('type', types) },
+        query: { limit: MAX_PAGE, offset: page * MAX_PAGE, sorters: '-created', filters },
       });
       const items = response.data ?? [];
       tasks.push(...items);
