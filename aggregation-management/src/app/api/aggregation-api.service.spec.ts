@@ -149,6 +149,21 @@ describe('AggregationApiService', () => {
       expect(request.mock.calls.slice(1).map((c) => c[1].query.filters)).toEqual(['type in ("A")', 'type in ("B")', 'type in ("C")']);
     });
 
+    it('lists recent tasks of any type without a filter, bounded by pages and the window', async () => {
+      const full = (created: string) => Array.from({ length: 250 }, (_, i) => ({ id: `t${i}`, created }));
+      request.mockResolvedValueOnce({ data: full('2026-11-30T00:00:00Z') }).mockResolvedValueOnce({ data: full('2026-01-01T00:00:00Z') });
+      const tasks = await service.listRecentTasks({ sinceMs: Date.parse('2026-11-01T00:00:00Z'), maxPages: 8 });
+      expect(tasks).toHaveLength(500);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls[0][1].query).toEqual({ limit: 250, offset: 0, sorters: '-created', filters: undefined });
+      expect(request.mock.calls[1][1].query.offset).toBe(250);
+
+      request.mockReset();
+      request.mockResolvedValue({ data: full('2026-12-01T00:00:00Z') });
+      await service.listRecentTasks({ maxPages: 3 });
+      expect(request).toHaveBeenCalledTimes(3);
+    });
+
     it('rethrows errors other than a rejected type value', async () => {
       request.mockRejectedValueOnce(apiError(403, 'listTaskStatus'));
       await expect(service.listTasksByTypes(['A', 'B'])).rejects.toBeInstanceOf(IscApiError);

@@ -8,7 +8,7 @@ import { TtlCache } from '../../core/ttl-cache';
 import { latestRunsBySource } from '../fleet/fleet.component';
 import { errorMessage } from '../../shared/trigger-aggregation-dialog.component';
 import { parseGmtOffset } from '../../shared/time-zone';
-import { ALL_OBSERVED_TASK_TYPES, SCHEDULE_TYPE_BY_KIND, type ConfigurableKind } from './aggregation-types';
+import { ALL_OBSERVED_TASK_TYPES, SCHEDULE_TYPE_BY_KIND, classifyTask, type ConfigurableKind } from './aggregation-types';
 import { OBSERVED_WINDOW_DAYS } from './observed';
 import { isScheduleEligible, type LastRuns, type SchedulesState } from './schedule-rows';
 
@@ -16,6 +16,9 @@ import { isScheduleEligible, type LastRuns, type SchedulesState } from './schedu
 export const LOAD_CONCURRENCY = 4;
 export const CACHE_TTL_MS = 5 * 60_000;
 const RUN_CHUNK = 20;
+/** Pages of 250 tasks: by documented type, and the unfiltered scan that finds runs of unknown type. */
+const TYPED_PAGES = 4;
+const SCAN_PAGES = 8;
 
 /** A part of the picture that could not be loaded; the page degrades instead of failing. */
 export type ScheduleWarning = 'orgTimeZone' | 'managedClusters' | 'history' | 'schedules';
@@ -177,7 +180,7 @@ export class SchedulesDataService {
   private async loadObserved(stale: () => boolean): Promise<void> {
     try {
       const sinceMs = Date.now() - OBSERVED_WINDOW_DAYS * 86_400_000;
-      const tasks = await this.cache.getOrLoad('observed', () => this.api.listTasksByTypes(ALL_OBSERVED_TASK_TYPES, { sinceMs }));
+      const tasks = await this.cache.getOrLoad('observed', () => this.fetchObservedTasks(sinceMs));
       if (!stale()) {
         this.observedTasks.set(tasks);
       }
@@ -187,6 +190,33 @@ export class SchedulesDataService {
         this.warn('history');
       }
     }
+  }
+
+  /**
+   * Dataset/resource and discovery runs, newest first. Runs of the documented types are fetched by
+   * `type`; every other run is found by scanning recent tasks of any type and classifying them by
+   * name, because the `type` of a resource run is not known. Either source may fail on its own.
+   */
+  private async fetchObservedTasks(sinceMs: number): Promise<TaskStatus[]> {
+    const byId = new Map<string, TaskStatus>();
+    let failure: unknown;
+    let succeeded = false;
+    // One after the other, so the load never exceeds its concurrency bound.
+    for (const fetchTasks of [
+      () => this.api.listTasksByTypes(ALL_OBSERVED_TASK_TYPES, { sinceMs, maxPages: TYPED_PAGES }),
+      () => this.api.listRecentTasks({ sinceMs, maxPages: SCAN_PAGES }),
+    ]) {
+      try {
+        (await fetchTasks()).filter((task) => classifyTask(task) !== null).forEach((task) => byId.set(task.id, task));
+        succeeded = true;
+      } catch (err) {
+        failure ??= err;
+      }
+    }
+    if (!succeeded) {
+      throw failure;
+    }
+    return [...byId.values()].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
   }
 
   private async loadSchedules(sourceId: string, stale: () => boolean): Promise<void> {
