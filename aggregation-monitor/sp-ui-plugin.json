@@ -1,12 +1,12 @@
 {
     "version": 1,
     "manifest": {
-        "alias": "aggregation-management",
+        "alias": "aggregation-monitor",
         "name": {
-            "en": "aggregation-management"
+            "en": "Aggregation Monitor"
         },
         "description": {
-            "en": "aggregation-management"
+            "en": "Aggregation Monitor"
         },
         "apiScopes": [
             "sp:scopes:all"
@@ -23,7 +23,7 @@
         ]
     },
     "build": {
-        "outDir": "./dist/aggregation-management/browser",
+        "outDir": "./dist/aggregation-monitor/browser",
         "port": 4200
     }
 }

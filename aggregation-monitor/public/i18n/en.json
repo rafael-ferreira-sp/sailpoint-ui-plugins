@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Aggregation Command Center",
+    "title": "Aggregation Monitor",
     "standalone": "Open this plugin from Identity Security Cloud to load tenant data. The App Shell handshake did not complete.",
     "noAccess": "You don't have access to sources. Ask an administrator for the Source Admin or Source Sub-Admin user level.",
     "deprecated": "Some API versions this plugin uses are deprecated: {{endpoints}}. Update api-versions.ts."

@@ -1,4 +1,4 @@
-# Aggregation Management (Aggregation Command Center)
+# Aggregation Monitor
 
 A full-page UI plugin for SailPoint Identity Security Cloud (ISC), scaffolded with the Sail CLI (`sail ui-plugins init`, Angular starter). It has one view, **Scheduled aggregations**: when aggregations run across the tenant, with the last result of each. It opens straight on that view; any other route redirects to `/schedules`, and there is no navigation menu because there is nothing else to navigate to.
 
@@ -77,7 +77,7 @@ The manifest keeps the scaffold's `sp:scopes:all` on purpose. The plugin token o
 ## Run locally
 
 ```bash
-cd aggregation-management
+cd aggregation-monitor
 npm install
 
 # One-time: register the plugin in your tenant from the manifest.
@@ -88,7 +88,7 @@ npm start
 sail ui-plugins link
 ```
 
-`sail ui-plugins link` prints the developer URL. Open that URL in ISC. It has the form `https://<tenant>/ui/plugin/<plugin-id>?spPluginDev=aggregation-management`, where `<plugin-id>` is the plugin instance's UUID (shown by `sail ui-plugins create` and `sail ui-plugins list`), not the alias. `<tenant>` is your tenant's web host, for example `acme.identitynow.com`.
+`sail ui-plugins link` prints the developer URL. Open that URL in ISC. It has the form `https://<tenant>/ui/plugin/<plugin-id>?spPluginDev=aggregation-monitor`, where `<plugin-id>` is the plugin instance's UUID (shown by `sail ui-plugins create` and `sail ui-plugins list`), not the alias. `<tenant>` is your tenant's web host, for example `acme.identitynow.com`.
 
 The App Shell loads `https://localhost:4200` in the plugin iframe and completes the SDK handshake. If you open `https://localhost:4200` directly, the UI renders in standalone mode with a "Not connected" banner and makes no API calls.
 
@@ -96,7 +96,7 @@ The App Shell loads `https://localhost:4200` in the plugin iframe and completes 
 
 ```bash
 npm run check                 # lint + format check + tests + production build
-npm run build                 # output: dist/aggregation-management/browser
+npm run build                 # output: dist/aggregation-monitor/browser
 sail ui-plugins upload        # uploads the build for the alias in sp-ui-plugin.json
 ```
 
