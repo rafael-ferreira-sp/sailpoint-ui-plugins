@@ -28,7 +28,7 @@ describe('PermissionsService', () => {
     const permissions = forUser({ isOrgAdmin: true });
     expect(permissions.can('listSources')).toBe(true);
     expect(permissions.can('startEntitlementAggregation')).toBe(true);
-    expect(permissions.can('getAccountAggregationStatus')).toBe(true);
+    expect(permissions.can('listSourceSchedules')).toBe(true);
   });
 
   it('degrades a help desk user to task visibility only', () => {
@@ -36,7 +36,7 @@ describe('PermissionsService', () => {
     expect(permissions.can('listSources')).toBe(false);
     expect(permissions.can('startAccountAggregation')).toBe(false);
     expect(permissions.can('listTaskStatus')).toBe(true);
-    expect(permissions.can('getAccountAggregationStatus')).toBe(false);
+    expect(permissions.can('listSourceSchedules')).toBe(false);
   });
 
   it('lets a role sub-admin read sources without triggering aggregations', () => {

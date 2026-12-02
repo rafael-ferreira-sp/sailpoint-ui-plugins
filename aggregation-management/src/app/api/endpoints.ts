@@ -51,13 +51,6 @@ export const API_ENDPOINTS = {
     scopes: ['idn:sources:read', 'idn:sources:manage'],
     userLevels: [...SOURCE_MANAGERS, 'ROLE_SUBADMIN'],
   },
-  getSource: {
-    service: 'sources',
-    method: 'GET',
-    path: '/{id}',
-    scopes: ['idn:sources:read', 'idn:sources:manage'],
-    userLevels: SOURCE_MANAGERS,
-  },
   startAccountAggregation: {
     service: 'sources',
     method: 'POST',
@@ -96,24 +89,10 @@ export const API_ENDPOINTS = {
     scopes: ['idn:sources:manage'],
     userLevels: SOURCE_MANAGERS,
   },
-  getAccountAggregationStatus: {
-    service: 'accountAggregations',
-    method: 'GET',
-    path: '/{id}/status',
-    scopes: [],
-    userLevels: SOURCE_MANAGERS,
-  },
   listTaskStatus: {
     service: 'taskStatus',
     method: 'GET',
     path: '',
-    scopes: ['idn:task-management:read', 'idn:task-management:write'],
-    userLevels: TASK_READERS,
-  },
-  getTaskStatus: {
-    service: 'taskStatus',
-    method: 'GET',
-    path: '/{id}',
     scopes: ['idn:task-management:read', 'idn:task-management:write'],
     userLevels: TASK_READERS,
   },

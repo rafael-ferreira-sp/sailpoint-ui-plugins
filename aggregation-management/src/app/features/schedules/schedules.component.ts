@@ -1,6 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -39,7 +38,6 @@ const MODE_SEVERITY: Readonly<Record<ScheduleMode, TagSeverity>> = { scheduled: 
     InputTextModule,
     MessageModule,
     ProgressBarModule,
-    RouterLink,
     ScheduleChartComponent,
     ScheduleEditorDialogComponent,
     SelectButtonModule,
@@ -57,7 +55,6 @@ export class SchedulesComponent implements OnInit {
   protected readonly data = inject(SchedulesDataService);
   protected readonly permissions = inject(PermissionsService);
   private readonly translate = inject(TranslateService);
-  private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
 
   protected readonly zoneMode = signal<DisplayZoneMode>('tenant');
@@ -251,9 +248,6 @@ export class SchedulesComponent implements OnInit {
         kind: this.translate.instant(`kind.${result.started.kind}`),
         name: result.source.name,
       }),
-    });
-    void this.router.navigate(['/tasks', result.started.taskId], {
-      queryParams: { kind: result.started.kind, sourceId: result.source.id, sourceName: result.source.name },
     });
   }
 }

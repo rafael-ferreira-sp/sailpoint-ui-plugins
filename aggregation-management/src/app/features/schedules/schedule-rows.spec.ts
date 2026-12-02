@@ -5,6 +5,7 @@ import {
   buildRows,
   executionZoneFor,
   isScheduleEligible,
+  latestRunsBySource,
   type BuildRowsInput,
   type SchedulesState,
 } from './schedule-rows';
@@ -60,6 +61,28 @@ function datasetRuns(sourceId: string, hours: number[], days = 10, launcher = 'S
 describe('isScheduleEligible', () => {
   it('skips file sources and sources that do not aggregate', () => {
     expect([SAAS, VA, FILE, NO_AGG].filter(isScheduleEligible).map((s) => s.id)).toEqual(['s1', 's2']);
+  });
+});
+
+describe('latestRunsBySource', () => {
+  const sources: Source[] = [
+    { id: 's1', name: 'Workday' },
+    { id: 's2', name: 'Okta' },
+  ];
+
+  it('keeps the first (newest) task per source, matched on target.id then target.name', () => {
+    const tasks = [
+      { id: 'a', target: { id: 's1' } },
+      { id: 'b', target: { id: 's1' } },
+      { id: 'c', target: { name: 'Okta' } },
+      { id: 'd', target: { id: 'unknown', name: 'Nope' } },
+      { id: 'e' },
+    ] as TaskStatus[];
+    const latest = latestRunsBySource(sources, tasks);
+    expect([...latest].map(([id, task]) => [id, task.id])).toEqual([
+      ['s1', 'a'],
+      ['s2', 'c'],
+    ]);
   });
 });
 

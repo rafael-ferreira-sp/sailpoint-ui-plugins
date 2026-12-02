@@ -10,10 +10,6 @@ export function quote(value: string): string {
 
 export const eq = (field: string, value: string): string => `${field} eq ${quote(value)}`;
 
-export const ne = (field: string, value: string): string => `${field} ne ${quote(value)}`;
-
-export const co = (field: string, value: string): string => `${field} co ${quote(value)}`;
-
 export const isNull = (field: string): string => `${field} isnull`;
 
 export function inList(field: string, values: readonly string[]): string {

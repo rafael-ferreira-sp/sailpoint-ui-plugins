@@ -1,31 +1,20 @@
 import { Injectable, inject } from '@angular/core';
 
-import { and, co, eq, inList, isNull, ne } from './filters';
+import { and, eq, inList, isNull } from './filters';
 import { classifyTask, createdMs, newestFirst } from '../shared/task-kind';
 import { IscApiError } from './isc-api-error';
 import { IscApiService } from './isc-api.service';
 import {
-  type AccountAggregationStatus,
   type AggregationKind,
   type LoadAccountsResult,
   type LoadEntitlementsResult,
   type ManagedCluster,
   type OrgConfig,
-  type Page,
   type ScheduleType,
   type Source,
   type SourceSchedule,
   type TaskStatus,
 } from './models';
-
-export interface SourceQuery {
-  readonly offset: number;
-  readonly limit: number;
-  readonly nameContains?: string;
-  /** e.g. `name` or `-modified`. */
-  readonly sort?: string;
-  readonly health?: 'healthy' | 'unhealthy';
-}
 
 export interface StartAggregationOptions {
   /** CSV for delimited-file sources. */
@@ -41,83 +30,28 @@ export interface StartedAggregation {
 }
 
 const MAX_PAGE = 250;
-/** Upper bound for the full task-status listing: 40 pages of 250. */
-export const MAX_LISTED_TASKS = 10_000;
 /** Upper bound for fleet-wide listings: 20 pages of 250. */
 const MAX_LISTED_SOURCES = 5000;
-const HEALTHY = 'SOURCE_STATE_HEALTHY';
 
 /** Feature-facing calls for aggregations. All requests go through `IscApiService`. */
 @Injectable({ providedIn: 'root' })
 export class AggregationApiService {
   private readonly api = inject(IscApiService);
 
-  async listSources(query: SourceQuery): Promise<Page<Source>> {
-    const response = await this.api.request<Source[], 'listSources'>('listSources', {
-      query: {
-        offset: query.offset,
-        limit: Math.min(query.limit, MAX_PAGE),
-        count: true,
-        sorters: query.sort,
-        filters: and(
-          query.nameContains?.trim() ? co('name', query.nameContains.trim()) : undefined,
-          query.health === 'healthy' ? eq('status', HEALTHY) : undefined,
-          query.health === 'unhealthy' ? ne('status', HEALTHY) : undefined,
-        ),
-      },
-    });
-    return { items: response.data ?? [], total: response.totalCount };
-  }
-
   /** Every source, paged at the API maximum. Stops at `MAX_LISTED_SOURCES`. */
   async listAllSources(): Promise<Source[]> {
     const all: Source[] = [];
     for (let offset = 0; offset < MAX_LISTED_SOURCES; offset += MAX_PAGE) {
-      const page = await this.listSources({ offset, limit: MAX_PAGE, sort: 'name' });
-      all.push(...page.items);
-      if (page.items.length < MAX_PAGE || (page.total !== undefined && all.length >= page.total)) {
+      const response = await this.api.request<Source[], 'listSources'>('listSources', {
+        query: { offset, limit: MAX_PAGE, count: true, sorters: 'name' },
+      });
+      const page = response.data ?? [];
+      all.push(...page);
+      if (page.length < MAX_PAGE || (response.totalCount !== undefined && all.length >= response.totalCount)) {
         break;
       }
     }
     return all;
-  }
-
-  async getSource(id: string): Promise<Source> {
-    return (await this.api.request<Source, 'getSource'>('getSource', { params: { id } })).data;
-  }
-
-  /**
-   * Every task from `GET /task-status/v1`, paged at the API maximum with `limit`, `offset` and
-   * `count=true` (for `X-Total-Count`). No filter, `type` or sort is sent. Stops once the total is
-   * reached, or at `maxTasks` (`truncated` says tasks were left behind).
-   */
-  async listAllTaskStatus(maxTasks = MAX_LISTED_TASKS): Promise<{ items: TaskStatus[]; total?: number; truncated: boolean }> {
-    const items: TaskStatus[] = [];
-    let total: number | undefined;
-    for (let offset = 0; offset < maxTasks; offset += MAX_PAGE) {
-      const response = await this.api.request<TaskStatus[], 'listTaskStatus'>('listTaskStatus', {
-        query: { limit: MAX_PAGE, offset, count: true },
-      });
-      const page = response.data ?? [];
-      items.push(...page);
-      total = response.totalCount ?? total;
-      if (page.length < MAX_PAGE || (total !== undefined && items.length >= total)) {
-        return { items, total, truncated: false };
-      }
-    }
-    return { items, total, truncated: true };
-  }
-
-  /**
-   * Most recent aggregation tasks of one kind for the given sources, newest first. Task status is
-   * never filtered by `type`: the sources' recent tasks are read and classified by parent name.
-   */
-  async listRecentAggregations(kind: AggregationKind, sourceIds: readonly string[], limit = MAX_PAGE): Promise<TaskStatus[]> {
-    if (sourceIds.length === 0) {
-      return [];
-    }
-    const tasks = await this.listRecentTasks({ sourceIds, maxPages: 1 });
-    return tasks.filter((task) => classifyTask(task) === kind).slice(0, limit);
   }
 
   /** In-progress aggregation tasks of one kind, tenant-wide or for one source. */
@@ -159,16 +93,6 @@ export class AggregationApiService {
       }
     }
     return newestFirst(tasks);
-  }
-
-  async getTaskStatus(id: string): Promise<TaskStatus> {
-    return (await this.api.request<TaskStatus, 'getTaskStatus'>('getTaskStatus', { params: { id } })).data;
-  }
-
-  async getAccountAggregationStatus(id: string): Promise<AccountAggregationStatus> {
-    return (
-      await this.api.request<AccountAggregationStatus, 'getAccountAggregationStatus'>('getAccountAggregationStatus', { params: { id } })
-    ).data;
   }
 
   /** Configured account and entitlement schedules of a source. A source with none answers `[]` or 404. */

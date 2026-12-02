@@ -66,7 +66,7 @@ describe('IscHttpClient', () => {
       services: API_SERVICES,
       endpoints: {
         ...API_ENDPOINTS,
-        patchTask: { ...API_ENDPOINTS.getTaskStatus, method: 'PATCH', contentType: 'application/json-patch+json' },
+        patchTask: { ...API_ENDPOINTS.listTaskStatus, path: '/{id}', method: 'PATCH', contentType: 'application/json-patch+json' },
       },
     };
     const { client, call } = setup([json(200, {})], { registry });
@@ -89,15 +89,15 @@ describe('IscHttpClient', () => {
   });
 
   it('retries once with a forced token refresh after a 401', async () => {
-    const { client, call, getToken } = setup([json(401, { error: 'expired' }), json(200, { id: 's' })]);
-    await expect(client.request('getSource', { params: { id: 's' } })).resolves.toMatchObject({ data: { id: 's' } });
+    const { client, call, getToken } = setup([json(401, { error: 'expired' }), json(200, { timeZone: 'UTC' })]);
+    await expect(client.request('getOrgConfig', {})).resolves.toMatchObject({ data: { timeZone: 'UTC' } });
     expect(getToken).toHaveBeenLastCalledWith(true);
     expect(call(1).headers.get('Authorization')).toBe('Bearer fresh-token');
   });
 
   it('does not loop on repeated 401s', async () => {
     const { client, fetchImpl } = setup([json(401, {}), json(401, { messages: [{ locale: 'en-US', text: 'Unauthorized' }] })]);
-    await expect(client.request('getSource', { params: { id: 's' } })).rejects.toMatchObject({ status: 401, detail: 'Unauthorized' });
+    await expect(client.request('getOrgConfig', {})).rejects.toMatchObject({ status: 401, detail: 'Unauthorized' });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
