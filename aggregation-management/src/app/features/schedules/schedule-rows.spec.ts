@@ -49,7 +49,7 @@ function datasetRuns(sourceId: string, hours: number[], days = 10, launcher = 'S
         type: 'QUARTZ',
         launcher,
         target: { id: sourceId },
-        taskDefinitionSummary: { uniqueName: 'MACHINE_IDENTITY_AGGREGATION' },
+        taskDefinitionSummary: { uniqueName: `Resource Aggregation ${sourceId}`, parentName: 'Resource Aggregation' },
         created: new Date(at).toISOString(),
       });
     }
@@ -135,7 +135,7 @@ describe('buildRows', () => {
     const discovery: TaskStatus[] = datasetRuns('s1', [2], 5).map((t) => ({
       ...t,
       id: `d-${t.id}`,
-      taskDefinitionSummary: { uniqueName: 'SOURCE_APPLICATION_DISCOVERY' },
+      taskDefinitionSummary: { uniqueName: 'Application Discovery 1', parentName: 'Application Discovery' },
     }));
     const rows = buildRows(
       input({

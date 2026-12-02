@@ -1,6 +1,6 @@
 import type { TaskStatus } from '../../api/models';
 import { UTC_ZONE, fixedZone, ianaZone } from '../../shared/time-zone';
-import { classifyTask, isAutomaticLauncher } from './aggregation-types';
+import { isAutomaticLauncher } from './aggregation-types';
 import { MIN_OBSERVED_SAMPLES, inferObserved } from './observed';
 
 const NOW = Date.UTC(2026, 11, 1, 12);
@@ -56,23 +56,6 @@ describe('inferObserved', () => {
   it('prefers the launch time over the creation time', () => {
     const runs = Array.from({ length: 4 }, (_, i) => run(i + 1, 3, { launched: run(i + 1, 5).created }));
     expect(inferObserved(runs, UTC_ZONE, { now: NOW }).hours).toEqual([5]);
-  });
-});
-
-describe('classifyTask', () => {
-  it('classifies by type value, task definition name and keywords', () => {
-    expect(classifyTask({ id: '1', type: 'SOURCE_APPLICATION_DISCOVERY' })).toBe('discovery');
-    expect(classifyTask({ id: '2', type: 'QUARTZ', taskDefinitionSummary: { uniqueName: 'MACHINE_IDENTITY_AGGREGATION' } })).toBe(
-      'dataset',
-    );
-    expect(classifyTask({ id: '3', uniqueName: 'Dataset Aggregation' })).toBe('dataset');
-    expect(classifyTask({ id: '4', type: 'QUARTZ', uniqueName: 'Application Discovery run' })).toBe('discovery');
-  });
-
-  it('ignores account and entitlement aggregations and unknown tasks', () => {
-    expect(classifyTask({ id: '5', type: 'CLOUD_ACCOUNT_AGGREGATION' })).toBeNull();
-    expect(classifyTask({ id: '6', type: 'CLOUD_GROUP_AGGREGATION' })).toBeNull();
-    expect(classifyTask({ id: '7', type: 'QUARTZ' })).toBeNull();
   });
 });
 

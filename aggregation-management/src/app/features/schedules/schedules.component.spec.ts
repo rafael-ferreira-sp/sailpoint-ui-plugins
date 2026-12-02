@@ -23,7 +23,7 @@ function datasetRuns(): TaskStatus[] {
     type: 'QUARTZ',
     launcher: 'SYSTEM',
     target: { id: 's1' },
-    taskDefinitionSummary: { uniqueName: 'MACHINE_IDENTITY_AGGREGATION' },
+    taskDefinitionSummary: { uniqueName: 'Resource Aggregation 1', parentName: 'Resource Aggregation' },
     completionStatus: 'SUCCESS' as const,
     created: new Date(NOW - (i + 1) * 86_400_000 + 4 * 3_600_000).toISOString(),
   }));
