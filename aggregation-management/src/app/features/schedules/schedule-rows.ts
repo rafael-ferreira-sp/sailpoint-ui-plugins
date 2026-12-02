@@ -5,11 +5,12 @@ import { fixedZone, ianaZone, isValidTimeZone, type Zone } from '../../shared/ti
 import {
   SCHEDULE_KINDS,
   SCHEDULE_TYPE_BY_KIND,
-  classifyTask,
+  isObserved,
   type ConfigurableKind,
   type ObservedKind,
   type ScheduleKind,
 } from './aggregation-types';
+import { classifyTask } from '../../shared/task-kind';
 import { inferObserved, type ObservedSchedule } from './observed';
 
 export type ScheduleMode = 'scheduled' | 'observed' | 'unscheduled';
@@ -139,9 +140,9 @@ export function buildRows(input: BuildRowsInput): ScheduleRow[] {
   const sourcesById = new Map(sources.map((s) => [s.id, s]));
   for (const task of input.observedTasks) {
     const kind = classifyTask(task);
-    const sourceId = kind && sourceIdOf(task, byId, byName);
+    const sourceId = kind && isObserved(kind) && sourceIdOf(task, byId, byName);
     const source = sourceId ? sourcesById.get(sourceId) : undefined;
-    if (!kind || !source || isFileSource(source)) {
+    if (!kind || !isObserved(kind) || !source || isFileSource(source)) {
       continue;
     }
     const key = `${source.id}:${kind}`;

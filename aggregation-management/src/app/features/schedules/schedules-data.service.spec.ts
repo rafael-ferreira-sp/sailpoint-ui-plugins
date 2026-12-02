@@ -24,9 +24,7 @@ describe('SchedulesDataService', () => {
       listSourceSchedules: vi.fn().mockResolvedValue([{ type: 'ACCOUNT_AGGREGATION', cronExpression: '0 0 6 * * ?' }]),
       getOrgConfig: vi.fn().mockResolvedValue({ timeZone: 'America/Toronto' }),
       listManagedClusters: vi.fn().mockResolvedValue([{ id: 'c1', configuration: { gmtOffset: '-5' } }]),
-      listTasksByTypes: vi.fn().mockResolvedValue([]),
       listRecentTasks: vi.fn().mockResolvedValue([]),
-      listRecentAggregations: vi.fn().mockResolvedValue([]),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -69,8 +67,6 @@ describe('SchedulesDataService', () => {
     api['listSourceSchedules'].mockImplementation(slow([]));
     api['getOrgConfig'].mockImplementation(slow({ timeZone: 'UTC' }));
     api['listManagedClusters'].mockImplementation(slow([]));
-    api['listRecentAggregations'].mockImplementation(slow([]));
-    api['listTasksByTypes'].mockImplementation(slow([]));
     api['listRecentTasks'].mockImplementation(slow([]));
     await service.load();
     expect(peak).toBeGreaterThan(1);
@@ -108,62 +104,98 @@ describe('SchedulesDataService', () => {
   it('skips task history when the user cannot read it', async () => {
     allowed = new Set(['listSources', 'getOrgConfig', 'listManagedClusters']);
     await service.load();
-    expect(api['listTasksByTypes']).not.toHaveBeenCalled();
     expect(api['listRecentTasks']).not.toHaveBeenCalled();
-    expect(api['listRecentAggregations']).not.toHaveBeenCalled();
     expect(service.warnings().has('history')).toBe(true);
   });
 
-  describe('observed runs', () => {
+  describe('runs from the unfiltered scan', () => {
     const run = (id: string, created: string, extra: Record<string, unknown> = {}) => ({
       id,
       type: 'QUARTZ',
       created,
-      target: { id: 's1' },
+      completionStatus: 'SUCCESS',
+      target: { id: 's1', name: 'Source 1', type: 'APPLICATION' },
       ...extra,
     });
-    const resource = (id: string, created: string) => run(id, created, { taskDefinitionSummary: { uniqueName: 'Resource Aggregation' } });
-    const account = (id: string, created: string) =>
-      run(id, created, { type: 'CLOUD_ACCOUNT_AGGREGATION', uniqueName: 'Cloud Account Aggregation' });
+    const summary = (parentName: string) => ({ taskDefinitionSummary: { uniqueName: `${parentName} 1733040002`, parentName } });
+    const resource = (id: string, created: string, targetId = 's1') =>
+      run(id, created, { ...summary('Resource Aggregation'), target: { id: targetId, type: 'APPLICATION' } });
+    const account = (id: string, created: string, targetId = 's1') =>
+      run(id, created, { ...summary('Cloud Account Aggregation'), target: { id: targetId, type: 'APPLICATION' } });
 
-    it('finds resource runs of any type value in the unfiltered scan and drops everything else', async () => {
+    it('reads one scan with no type filter and keeps only observed runs for the observed list', async () => {
       api['listRecentTasks'].mockResolvedValue([
         account('a1', '2026-12-01T05:00:00Z'),
         resource('r1', '2026-12-01T04:00:00Z'),
-        account('a2', '2026-11-30T05:00:00Z'),
+        run('x1', '2026-12-01T03:00:00Z', summary('Identity Refresh')),
+        run('x2', '2026-12-01T02:00:00Z', { type: 'CLOUD_ACCOUNT_AGGREGATION', ...summary('Unknown Parent') }),
         resource('r2', '2026-11-30T04:00:00Z'),
       ]);
       await service.load();
       expect(service.observedTasks().map((t) => t.id)).toEqual(['r1', 'r2']);
-      expect(api['listRecentTasks']).toHaveBeenCalledWith(expect.objectContaining({ maxPages: 8 }));
-      expect(api['listTasksByTypes']).toHaveBeenCalledWith(
-        ['MACHINE_IDENTITY_AGGREGATION', 'AI_AGENT_AGGREGATION', 'SOURCE_APPLICATION_DISCOVERY', 'APPLICATION_DISCOVERY'],
-        expect.objectContaining({ maxPages: 4 }),
+      const scanCall = api['listRecentTasks'].mock.calls[0][0];
+      expect(scanCall).toEqual(expect.objectContaining({ maxPages: 8 }));
+      expect(scanCall.sourceIds).toBeUndefined();
+    });
+
+    it('derives account and entitlement last runs per source from the scan', async () => {
+      api['listRecentTasks'].mockResolvedValue([
+        account('a-s1-new', '2026-12-01T05:00:00Z', 's1'),
+        account('a-s2', '2026-12-01T04:30:00Z', 's2'),
+        run('g-s1', '2026-12-01T04:00:00Z', { ...summary('Cloud Group Aggregation'), target: { id: 's1' } }),
+        account('a-s1-old', '2026-11-30T05:00:00Z', 's1'),
+        run('byName', '2026-11-30T04:00:00Z', { ...summary('Cloud Account Aggregation'), target: { name: 'Source 3' } }),
+      ]);
+      await service.load();
+      const runs = service.lastRuns();
+      expect(runs.get('s1')?.account?.id).toBe('a-s1-new');
+      expect(runs.get('s1')?.entitlement?.id).toBe('g-s1');
+      expect(runs.get('s2')?.account?.id).toBe('a-s2');
+      expect(runs.get('s3')?.account?.id).toBe('byName');
+    });
+
+    it('looks up by sourceId only the sources the scan has no account run for', async () => {
+      api['listAllSources'].mockResolvedValue(sources(4));
+      api['listRecentTasks'].mockImplementation(async (options: { sourceIds?: string[] }) =>
+        options.sourceIds
+          ? [account('a-s3', '2026-09-01T05:00:00Z', 's3'), account('stale-s1', '2026-08-01T05:00:00Z', 's1')]
+          : [account('a-s1', '2026-12-01T05:00:00Z', 's1'), account('a-s2', '2026-12-01T04:00:00Z', 's2')],
       );
+      await service.load();
+      const lookups = api['listRecentTasks'].mock.calls.map((c) => c[0]).filter((o) => o.sourceIds);
+      expect(lookups).toEqual([{ sourceIds: ['s3'], maxPages: 1 }]);
+      expect(service.lastRuns().get('s3')?.account?.id).toBe('a-s3');
+      expect(service.lastRuns().get('s1')?.account?.id).toBe('a-s1');
+      expect(service.lastRuns().get('s2')?.account?.id).toBe('a-s2');
     });
 
-    it('merges typed and scanned runs without duplicates, newest first', async () => {
-      const discovery = run('d1', '2026-12-01T06:00:00Z', { type: 'SOURCE_APPLICATION_DISCOVERY' });
-      api['listTasksByTypes'].mockResolvedValue([discovery]);
-      api['listRecentTasks'].mockResolvedValue([discovery, resource('r1', '2026-12-01T04:00:00Z')]);
+    it('keeps a source that has no run anywhere, without a last run', async () => {
+      api['listAllSources'].mockResolvedValue(sources(3));
       await service.load();
-      expect(service.observedTasks().map((t) => t.id)).toEqual(['d1', 'r1']);
-    });
-
-    it('still shows what one query found when the other fails', async () => {
-      api['listTasksByTypes'].mockRejectedValue(new Error('boom'));
-      api['listRecentTasks'].mockResolvedValue([resource('r1', '2026-12-01T04:00:00Z')]);
-      await service.load();
-      expect(service.observedTasks().map((t) => t.id)).toEqual(['r1']);
+      expect(service.lastRuns().size).toBe(0);
+      expect(service.sources()).toHaveLength(3);
       expect(service.warnings().has('history')).toBe(false);
     });
 
-    it('warns when both queries fail', async () => {
-      api['listTasksByTypes'].mockRejectedValue(new Error('boom'));
+    it('does not look up by sourceId when the scan failed, and warns', async () => {
       api['listRecentTasks'].mockRejectedValue(new Error('boom'));
       await service.load();
+      expect(api['listRecentTasks']).toHaveBeenCalledTimes(1);
       expect(service.observedTasks()).toEqual([]);
       expect(service.warnings().has('history')).toBe(true);
+    });
+
+    it('looks up an entitlement run for sources with an entitlement schedule that the scan lacks', async () => {
+      api['listAllSources'].mockResolvedValue(sources(2));
+      api['listSourceSchedules'].mockResolvedValue([{ type: 'GROUP_AGGREGATION', cronExpression: '0 0 2 * * ?' }]);
+      api['listRecentTasks'].mockImplementation(async (options: { sourceIds?: string[] }) =>
+        options.sourceIds
+          ? [run('g-s1', '2026-09-01T05:00:00Z', { ...summary('Cloud Group Aggregation'), target: { id: 's1' } })]
+          : [account('a-s1', '2026-12-01T05:00:00Z', 's1')],
+      );
+      await service.load();
+      expect(service.lastRuns().get('s1')?.account?.id).toBe('a-s1');
+      expect(service.lastRuns().get('s1')?.entitlement?.id).toBe('g-s1');
     });
   });
 
