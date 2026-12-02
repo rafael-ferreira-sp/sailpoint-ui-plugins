@@ -106,12 +106,6 @@ export interface AccountAggregationStatus {
 
 export type AggregationKind = 'account' | 'entitlement';
 
-/** `task-status` filter values for the aggregation kinds the plugin starts. */
-export const TASK_TYPE_BY_KIND: Readonly<Record<AggregationKind, string>> = {
-  account: 'CLOUD_ACCOUNT_AGGREGATION',
-  entitlement: 'CLOUD_GROUP_AGGREGATION',
-};
-
 /** Schedule types the sources `/schedules` API accepts. */
 export type ScheduleType = 'ACCOUNT_AGGREGATION' | 'GROUP_AGGREGATION';
 

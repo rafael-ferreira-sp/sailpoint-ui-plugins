@@ -36,22 +36,39 @@ describe('AggregationApiService', () => {
     expect(request.mock.calls[0][1].query.filters).toBeUndefined();
   });
 
-  it('queries recent aggregations per kind for a page of sources', async () => {
-    request.mockResolvedValue({ data: [] });
-    await service.listRecentAggregations('entitlement', ['a', 'b']);
-    expect(request).toHaveBeenCalledWith('listTaskStatus', {
-      query: { limit: 250, sorters: '-created', filters: 'type eq "CLOUD_GROUP_AGGREGATION" and sourceId in ("a","b")' },
+  it('reads a page of recent tasks for the sources, with no type filter, and keeps the kind by parentName', async () => {
+    const task = (id: string, parentName: string, type: string) => ({ id, type, taskDefinitionSummary: { parentName } });
+    request.mockResolvedValue({
+      data: [
+        task('g1', 'Cloud Group Aggregation', 'QUARTZ'),
+        task('a1', 'Cloud Account Aggregation', 'QUARTZ'),
+        task('r1', 'Resource Aggregation', 'QUARTZ'),
+        task('g2', 'cloud group aggregation', 'ANYTHING'),
+      ],
     });
+    const tasks = await service.listRecentAggregations('entitlement', ['a', 'b']);
+    expect(tasks.map((t) => t.id)).toEqual(['g1', 'g2']);
+    expect(request).toHaveBeenCalledWith('listTaskStatus', {
+      query: { limit: 250, offset: 0, sorters: '-created', filters: 'sourceId in ("a","b")' },
+    });
+    expect((await service.listRecentAggregations('entitlement', ['a'], 1)).map((t) => t.id)).toEqual(['g1']);
+    request.mockClear();
     await expect(service.listRecentAggregations('account', [])).resolves.toEqual([]);
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
   });
 
-  it('queries running aggregations with completionStatus isnull', async () => {
-    request.mockResolvedValue({ data: [] });
-    await service.listRunningAggregations('account', 's1');
-    expect(request.mock.calls[0][1].query.filters).toBe(
-      'completionStatus isnull and type eq "CLOUD_ACCOUNT_AGGREGATION" and sourceId eq "s1"',
-    );
+  it('queries running tasks with completionStatus isnull and no type filter, then classifies', async () => {
+    request.mockResolvedValue({
+      data: [
+        { id: 'a1', taskDefinitionSummary: { parentName: 'Cloud Account Aggregation' } },
+        { id: 'r1', taskDefinitionSummary: { parentName: 'Resource Aggregation' } },
+      ],
+    });
+    const tasks = await service.listRunningAggregations('account', 's1');
+    expect(tasks.map((t) => t.id)).toEqual(['a1']);
+    expect(request.mock.calls[0][1].query.filters).toBe('completionStatus isnull and sourceId eq "s1"');
+    await service.listRunningAggregations('account');
+    expect(request.mock.calls[1][1].query.filters).toBe('completionStatus isnull');
   });
 
   it('starts a direct-source account aggregation without a body', async () => {
@@ -129,27 +146,7 @@ describe('AggregationApiService', () => {
       await expect(service.listManagedClusters()).resolves.toEqual([{ id: 'c1' }]);
     });
 
-    it('queries tasks by type with newest first and stops once past the window', async () => {
-      const full = (created: string) => Array.from({ length: 250 }, (_, i) => ({ id: `t${i}`, created }));
-      request.mockResolvedValueOnce({ data: full('2026-11-30T00:00:00Z') }).mockResolvedValueOnce({ data: full('2026-01-01T00:00:00Z') });
-      const tasks = await service.listTasksByTypes(['A', 'B'], { sinceMs: Date.parse('2026-11-01T00:00:00Z') });
-      expect(tasks).toHaveLength(500);
-      expect(request).toHaveBeenCalledTimes(2);
-      expect(request.mock.calls[0][1].query).toEqual({ limit: 250, offset: 0, sorters: '-created', filters: 'type in ("A","B")' });
-    });
-
-    it('queries each type alone when the combined filter is rejected, skipping rejected types', async () => {
-      request
-        .mockRejectedValueOnce(apiError(400, 'listTaskStatus'))
-        .mockResolvedValueOnce({ data: [{ id: 'a', created: '2026-01-01T00:00:00Z' }] })
-        .mockRejectedValueOnce(apiError(400, 'listTaskStatus'))
-        .mockResolvedValueOnce({ data: [{ id: 'c', created: '2026-02-01T00:00:00Z' }] });
-      const tasks = await service.listTasksByTypes(['A', 'B', 'C']);
-      expect(tasks.map((t) => t.id)).toEqual(['c', 'a']);
-      expect(request.mock.calls.slice(1).map((c) => c[1].query.filters)).toEqual(['type in ("A")', 'type in ("B")', 'type in ("C")']);
-    });
-
-    it('lists recent tasks of any type without a filter, bounded by pages and the window', async () => {
+    it('lists recent tasks with paging and sorters only, bounded by pages and the window', async () => {
       const full = (created: string) => Array.from({ length: 250 }, (_, i) => ({ id: `t${i}`, created }));
       request.mockResolvedValueOnce({ data: full('2026-11-30T00:00:00Z') }).mockResolvedValueOnce({ data: full('2026-01-01T00:00:00Z') });
       const tasks = await service.listRecentTasks({ sinceMs: Date.parse('2026-11-01T00:00:00Z'), maxPages: 8 });
@@ -164,10 +161,20 @@ describe('AggregationApiService', () => {
       expect(request).toHaveBeenCalledTimes(3);
     });
 
-    it('rethrows errors other than a rejected type value', async () => {
-      request.mockRejectedValueOnce(apiError(403, 'listTaskStatus'));
-      await expect(service.listTasksByTypes(['A', 'B'])).rejects.toBeInstanceOf(IscApiError);
-      await expect(service.listTasksByTypes([])).resolves.toEqual([]);
+    it('filters by sourceId only when asked, and sends no type filter in any case', async () => {
+      request.mockResolvedValue({ data: [] });
+      await service.listRecentTasks({ sourceIds: ['s1'], maxPages: 1 });
+      await service.listRecentTasks({ sourceIds: ['s1', 's2'], maxPages: 1 });
+      expect(request.mock.calls.map((c) => c[1].query.filters)).toEqual(['sourceId eq "s1"', 'sourceId in ("s1","s2")']);
+      request.mockClear();
+      await expect(service.listRecentTasks({ sourceIds: [] })).resolves.toEqual([]);
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it('does not retry on a 400 and lets the error through', async () => {
+      request.mockRejectedValueOnce(apiError(400, 'listTaskStatus'));
+      await expect(service.listRecentTasks()).rejects.toBeInstanceOf(IscApiError);
+      expect(request).toHaveBeenCalledTimes(1);
     });
   });
 });

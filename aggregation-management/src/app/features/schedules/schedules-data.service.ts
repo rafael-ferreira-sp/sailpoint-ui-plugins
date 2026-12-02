@@ -8,7 +8,8 @@ import { TtlCache } from '../../core/ttl-cache';
 import { latestRunsBySource } from '../fleet/fleet.component';
 import { errorMessage } from '../../shared/trigger-aggregation-dialog.component';
 import { parseGmtOffset } from '../../shared/time-zone';
-import { ALL_OBSERVED_TASK_TYPES, SCHEDULE_TYPE_BY_KIND, classifyTask, type ConfigurableKind } from './aggregation-types';
+import { classifyTask } from '../../shared/task-kind';
+import { isObserved, type ConfigurableKind } from './aggregation-types';
 import { OBSERVED_WINDOW_DAYS } from './observed';
 import { isScheduleEligible, type LastRuns, type SchedulesState } from './schedule-rows';
 
@@ -16,8 +17,7 @@ import { isScheduleEligible, type LastRuns, type SchedulesState } from './schedu
 export const LOAD_CONCURRENCY = 4;
 export const CACHE_TTL_MS = 5 * 60_000;
 const RUN_CHUNK = 20;
-/** Pages of 250 tasks: by documented type, and the unfiltered scan that finds runs of unknown type. */
-const TYPED_PAGES = 4;
+/** Pages of 250 tasks read by the scan that finds every run; `created` cannot be filtered, so this bounds it. */
 const SCAN_PAGES = 8;
 
 /** A part of the picture that could not be loaded; the page degrades instead of failing. */
@@ -39,8 +39,10 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 /**
  * Loads and holds everything the Scheduled aggregations tab shows: the sources,
  * their schedules and last runs, observed dataset and discovery runs, and the
- * time zone inputs. Requests share a small worker pool, results are cached for
- * a few minutes and a forced load bypasses the cache.
+ * time zone inputs. Runs come from one scan of recent task status (no `type`
+ * filter) classified by parent name; sources the scan has no run for get a
+ * `sourceId`-filtered lookup. Requests share a small worker pool, results are
+ * cached for a few minutes and a forced load bypasses the cache.
  */
 @Injectable({ providedIn: 'root' })
 export class SchedulesDataService {
@@ -88,22 +90,38 @@ export class SchedulesDataService {
       if (!canReadHistory) {
         this.warn('history');
       }
+      let scanned = false;
       const jobs: (() => Promise<void>)[] = [
         () => this.loadOrgTimeZone(stale),
         () => this.loadManagedClusters(stale),
-        ...(canReadHistory ? [() => this.loadObserved(stale)] : []),
+        ...(canReadHistory
+          ? [
+              async () => {
+                scanned = await this.loadScan(stale);
+              },
+            ]
+          : []),
         ...eligible.map((source) => () => this.loadSchedules(source.id, stale)),
-        ...(canReadHistory ? this.runJobs(eligible, stale) : []),
       ];
       this.progress.set({ done: 0, total: jobs.length });
-      await mapWithConcurrency(jobs, LOAD_CONCURRENCY, (job) => job(), {
-        isCancelled: stale,
-        onSettled: (done, total) => {
-          if (!stale()) {
-            this.progress.set({ done, total });
-          }
-        },
-      });
+      const run = (list: (() => Promise<void>)[], doneBefore: number, total: number) =>
+        mapWithConcurrency(list, LOAD_CONCURRENCY, (job) => job(), {
+          isCancelled: stale,
+          onSettled: (done) => {
+            if (!stale()) {
+              this.progress.set({ done: doneBefore + done, total });
+            }
+          },
+        });
+      await run(jobs, 0, jobs.length);
+
+      // The scan only reaches back so far. Sources it found no run for are looked up by `sourceId`.
+      const fallback = canReadHistory && scanned && !stale() ? this.fallbackJobs(eligible, stale) : [];
+      if (fallback.length > 0) {
+        const total = jobs.length + fallback.length;
+        this.progress.set({ done: jobs.length, total });
+        await run(fallback, jobs.length, total);
+      }
       if (!stale()) {
         this.loadedAt.set(Date.now());
       }
@@ -177,46 +195,92 @@ export class SchedulesDataService {
     }
   }
 
-  private async loadObserved(stale: () => boolean): Promise<void> {
+  /**
+   * One scan of recent task status, newest first, with no `type` filter, classified by parent name.
+   * Feeds the observed (dataset, discovery) runs and the last account and entitlement run of each
+   * source. Returns false when the scan failed.
+   */
+  private async loadScan(stale: () => boolean): Promise<boolean> {
     try {
       const sinceMs = Date.now() - OBSERVED_WINDOW_DAYS * 86_400_000;
-      const tasks = await this.cache.getOrLoad('observed', () => this.fetchObservedTasks(sinceMs));
+      const scan = await this.cache.getOrLoad('scan', async () => {
+        const tasks = await this.api.listRecentTasks({ sinceMs, maxPages: SCAN_PAGES });
+        const observed: TaskStatus[] = [];
+        const configurable: TaskStatus[] = [];
+        for (const task of tasks) {
+          const kind = classifyTask(task);
+          if (kind) {
+            (isObserved(kind) ? observed : configurable).push(task);
+          }
+        }
+        return { observed, configurable };
+      });
       if (!stale()) {
-        this.observedTasks.set(tasks);
+        this.observedTasks.set(scan.observed);
+        this.mergeLastRuns(scan.configurable, false);
       }
+      return true;
     } catch (err) {
       this.permissions.recordDenied(err);
       if (!stale()) {
         this.warn('history');
       }
+      return false;
     }
   }
 
-  /**
-   * Dataset/resource and discovery runs, newest first. Runs of the documented types are fetched by
-   * `type`; every other run is found by scanning recent tasks of any type and classifying them by
-   * name, because the `type` of a resource run is not known. Either source may fail on its own.
-   */
-  private async fetchObservedTasks(sinceMs: number): Promise<TaskStatus[]> {
-    const byId = new Map<string, TaskStatus>();
-    let failure: unknown;
-    let succeeded = false;
-    // One after the other, so the load never exceeds its concurrency bound.
-    for (const fetchTasks of [
-      () => this.api.listTasksByTypes(ALL_OBSERVED_TASK_TYPES, { sinceMs, maxPages: TYPED_PAGES }),
-      () => this.api.listRecentTasks({ sinceMs, maxPages: SCAN_PAGES }),
-    ]) {
-      try {
-        (await fetchTasks()).filter((task) => classifyTask(task) !== null).forEach((task) => byId.set(task.id, task));
-        succeeded = true;
-      } catch (err) {
-        failure ??= err;
+  /** Account and entitlement runs found for each source, newest first, kept per kind. */
+  private mergeLastRuns(tasks: readonly TaskStatus[], onlyMissing: boolean): void {
+    const sources = this.sources();
+    const kinds = ['account', 'entitlement'] as const satisfies readonly ConfigurableKind[];
+    const found = kinds.map((kind) =>
+      latestRunsBySource(
+        sources,
+        tasks.filter((task) => classifyTask(task) === kind),
+      ),
+    );
+    this.lastRuns.update((map) => {
+      const next = new Map(map);
+      for (const source of sources) {
+        let runs: LastRuns = next.get(source.id) ?? {};
+        kinds.forEach((kind, index) => {
+          const run = found[index].get(source.id);
+          if (run && !(onlyMissing && runs[kind])) {
+            runs = { ...runs, [kind]: run };
+          }
+        });
+        if (runs !== next.get(source.id) && (runs.account || runs.entitlement)) {
+          next.set(source.id, runs);
+        }
       }
-    }
-    if (!succeeded) {
-      throw failure;
-    }
-    return [...byId.values()].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
+      return next;
+    });
+  }
+
+  /** Lookups for sources the scan has no account run for, or no entitlement run despite an entitlement schedule. */
+  private fallbackJobs(eligible: readonly Source[], stale: () => boolean): (() => Promise<void>)[] {
+    const missing = eligible.filter((source) => {
+      const runs = this.lastRuns().get(source.id);
+      const state = this.schedules().get(source.id);
+      const hasGroupSchedule = state?.status === 'loaded' && state.schedules.some((s) => s.type === 'GROUP_AGGREGATION');
+      return !runs?.account || (hasGroupSchedule && !runs.entitlement);
+    });
+    return chunk(missing, RUN_CHUNK).map((sources) => async () => {
+      const ids = sources.map((source) => source.id);
+      try {
+        const tasks = await this.cache.getOrLoad(`recent:${ids.join(',')}`, () =>
+          this.api.listRecentTasks({ sourceIds: ids, maxPages: 1 }),
+        );
+        if (!stale()) {
+          this.mergeLastRuns(tasks, true);
+        }
+      } catch (err) {
+        this.permissions.recordDenied(err);
+        if (!stale()) {
+          this.warn('history');
+        }
+      }
+    });
   }
 
   private async loadSchedules(sourceId: string, stale: () => boolean): Promise<void> {
@@ -234,37 +298,6 @@ export class SchedulesDataService {
     if (!stale()) {
       this.schedules.update((map) => new Map(map).set(sourceId, state));
     }
-  }
-
-  private runJobs(eligible: readonly Source[], stale: () => boolean): (() => Promise<void>)[] {
-    const kinds = Object.keys(SCHEDULE_TYPE_BY_KIND) as ConfigurableKind[];
-    return chunk(eligible, RUN_CHUNK).flatMap((sources) =>
-      kinds.map((kind) => async () => {
-        const ids = sources.map((s) => s.id);
-        try {
-          const tasks = await this.cache.getOrLoad(`runs:${kind}:${ids.join(',')}`, () => this.api.listRecentAggregations(kind, ids));
-          if (stale()) {
-            return;
-          }
-          const latest = latestRunsBySource(sources, tasks);
-          this.lastRuns.update((map) => {
-            const next = new Map(map);
-            for (const source of sources) {
-              const run = latest.get(source.id);
-              if (run) {
-                next.set(source.id, { ...next.get(source.id), [kind]: run });
-              }
-            }
-            return next;
-          });
-        } catch (err) {
-          this.permissions.recordDenied(err);
-          if (!stale()) {
-            this.warn('history');
-          }
-        }
-      }),
-    );
   }
 }
 

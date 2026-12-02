@@ -1,10 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 
 import { and, co, eq, inList, isNull, ne } from './filters';
+import { classifyTask } from '../shared/task-kind';
 import { IscApiError } from './isc-api-error';
 import { IscApiService } from './isc-api.service';
 import {
-  TASK_TYPE_BY_KIND,
   type AccountAggregationStatus,
   type AggregationKind,
   type LoadAccountsResult,
@@ -84,80 +84,42 @@ export class AggregationApiService {
     return (await this.api.request<Source, 'getSource'>('getSource', { params: { id } })).data;
   }
 
-  /** Most recent aggregation tasks of one kind for the given sources, newest first. */
+  /**
+   * Most recent aggregation tasks of one kind for the given sources, newest first. Task status is
+   * never filtered by `type`: the sources' recent tasks are read and classified by parent name.
+   */
   async listRecentAggregations(kind: AggregationKind, sourceIds: readonly string[], limit = MAX_PAGE): Promise<TaskStatus[]> {
     if (sourceIds.length === 0) {
       return [];
     }
-    const response = await this.api.request<TaskStatus[], 'listTaskStatus'>('listTaskStatus', {
-      query: {
-        limit: Math.min(limit, MAX_PAGE),
-        sorters: '-created',
-        filters: and(
-          eq('type', TASK_TYPE_BY_KIND[kind]),
-          sourceIds.length === 1 ? eq('sourceId', sourceIds[0]) : inList('sourceId', sourceIds),
-        ),
-      },
-    });
-    return response.data ?? [];
+    const tasks = await this.listRecentTasks({ sourceIds, maxPages: 1 });
+    return tasks.filter((task) => classifyTask(task) === kind).slice(0, limit);
   }
 
-  /** In-progress aggregation tasks, tenant-wide or for one source. */
+  /** In-progress aggregation tasks of one kind, tenant-wide or for one source. */
   async listRunningAggregations(kind: AggregationKind, sourceId?: string): Promise<TaskStatus[]> {
     const response = await this.api.request<TaskStatus[], 'listTaskStatus'>('listTaskStatus', {
       query: {
         limit: MAX_PAGE,
         sorters: '-created',
-        filters: and(isNull('completionStatus'), eq('type', TASK_TYPE_BY_KIND[kind]), sourceId ? eq('sourceId', sourceId) : undefined),
+        filters: and(isNull('completionStatus'), sourceId ? eq('sourceId', sourceId) : undefined),
       },
     });
-    return response.data ?? [];
+    return (response.data ?? []).filter((task) => classifyTask(task) === kind);
   }
 
   /**
-   * Newest-first tasks of the given `type` values, up to `maxPages` pages of 250.
-   * Stops early once a page reaches back before `sinceMs`, since `created` cannot be filtered.
-   * The type values are unverified for some aggregations; if the API rejects the
-   * combined filter with 400, each value is queried alone and the rejected ones are skipped.
+   * Newest-first tasks of any kind, up to `maxPages` pages of 250, stopping once a page reaches back
+   * before `sinceMs` (`created` cannot be filtered). Only paging and `sorters=-created` are sent,
+   * plus a `sourceId` filter when `sourceIds` is given. There is no `type` filter: callers classify
+   * the tasks themselves.
    */
-  async listTasksByTypes(types: readonly string[], options: { maxPages?: number; sinceMs?: number } = {}): Promise<TaskStatus[]> {
-    if (types.length === 0) {
+  async listRecentTasks(options: { maxPages?: number; sinceMs?: number; sourceIds?: readonly string[] } = {}): Promise<TaskStatus[]> {
+    const { sourceIds } = options;
+    if (sourceIds && sourceIds.length === 0) {
       return [];
     }
-    try {
-      return await this.pageTasksByTypes(types, options);
-    } catch (err) {
-      if (!(err instanceof IscApiError) || err.status !== 400 || types.length === 1) {
-        throw err;
-      }
-    }
-    const merged: TaskStatus[] = [];
-    for (const type of types) {
-      try {
-        merged.push(...(await this.pageTasksByTypes([type], options)));
-      } catch (err) {
-        if (!(err instanceof IscApiError) || err.status !== 400) {
-          throw err;
-        }
-      }
-    }
-    return merged.sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
-  }
-
-  /**
-   * Newest-first tasks of any type, up to `maxPages` pages of 250, stopping once a page reaches
-   * back before `sinceMs`. For callers that classify tasks themselves because the `type` value is
-   * not known in advance.
-   */
-  async listRecentTasks(options: { maxPages?: number; sinceMs?: number } = {}): Promise<TaskStatus[]> {
-    return this.pageTasks(undefined, options);
-  }
-
-  private pageTasksByTypes(types: readonly string[], options: { maxPages?: number; sinceMs?: number }): Promise<TaskStatus[]> {
-    return this.pageTasks(inList('type', types), options);
-  }
-
-  private async pageTasks(filters: string | undefined, options: { maxPages?: number; sinceMs?: number }): Promise<TaskStatus[]> {
+    const filters = sourceIds ? (sourceIds.length === 1 ? eq('sourceId', sourceIds[0]) : inList('sourceId', sourceIds)) : undefined;
     const maxPages = options.maxPages ?? 4;
     const tasks: TaskStatus[] = [];
     for (let page = 0; page < maxPages; page++) {
