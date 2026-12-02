@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "newProjectRoot": "projects",
   "projects": {
-    "aggregation-management": {
+    "aggregation-monitor": {
       "architect": {
         "build": {
           "builder": "@angular/build:application",
@@ -47,10 +47,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "development": {
-              "buildTarget": "aggregation-management:build:development"
+              "buildTarget": "aggregation-monitor:build:development"
             },
             "production": {
-              "buildTarget": "aggregation-management:build:production"
+              "buildTarget": "aggregation-monitor:build:production"
             }
           },
           "defaultConfiguration": "development",
