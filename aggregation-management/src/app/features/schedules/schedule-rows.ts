@@ -10,7 +10,7 @@ import {
   type ObservedKind,
   type ScheduleKind,
 } from './aggregation-types';
-import { classifyTask } from '../../shared/task-kind';
+import { classifyTask, newestFirst, resourceTypeOf } from '../../shared/task-kind';
 import { inferObserved, type ObservedSchedule } from './observed';
 
 export type ScheduleMode = 'scheduled' | 'observed' | 'unscheduled';
@@ -33,6 +33,8 @@ export interface ScheduleRow {
   readonly sourceName: string;
   readonly health: HealthState;
   readonly kind: ScheduleKind;
+  /** For resource (dataset) rows: the run's `uniqueName` without its run id, e.g. `Resource Aggregation - (azure:foundry)`. */
+  readonly resourceType?: string;
   /** Meaningful once `scheduleState` is `loaded`, or for observed rows. */
   readonly mode: ScheduleMode;
   readonly scheduleState: 'pending' | 'loaded' | 'error';
@@ -55,7 +57,7 @@ export interface BuildRowsInput {
   readonly sources: readonly Source[];
   readonly schedules: ReadonlyMap<string, SchedulesState>;
   readonly lastRuns: ReadonlyMap<string, LastRuns>;
-  /** Newest first. Only dataset and discovery tasks are used. */
+  /** Any order. Only dataset and discovery tasks are used. */
   readonly observedTasks: readonly TaskStatus[];
   readonly zones: ZoneContext;
   readonly display: Zone;
@@ -85,6 +87,15 @@ export function executionZoneFor(source: Source, zones: ZoneContext, display: Zo
 
 function sourceIdOf(task: TaskStatus, byId: ReadonlyMap<string, string>, byName: ReadonlyMap<string, string>): string | undefined {
   return (task.target?.id && byId.get(task.target.id)) || (task.target?.name && byName.get(task.target.name)) || undefined;
+}
+
+/**
+ * A source the sources list did not return, built from the task's `target` (`id` is the source id,
+ * `name` its name), so its runs are still shown.
+ */
+function sourceFromTarget(task: TaskStatus): Source | undefined {
+  const id = task.target?.id;
+  return id ? { id, name: task.target?.name || id } : undefined;
 }
 
 const KIND_ORDER = new Map(SCHEDULE_KINDS.map((kind, index) => [kind, index]));
@@ -136,34 +147,47 @@ export function buildRows(input: BuildRowsInput): ScheduleRow[] {
     }
   }
 
-  const groups = new Map<string, { source: Source; kind: ObservedKind; tasks: TaskStatus[] }>();
+  // One observed row per source, kind and resource type, from the newest run by `created`.
+  const groups = new Map<string, { source: Source; kind: ObservedKind; resourceType?: string; tasks: TaskStatus[] }>();
   const sourcesById = new Map(sources.map((s) => [s.id, s]));
   for (const task of input.observedTasks) {
     const kind = classifyTask(task);
-    const sourceId = kind && isObserved(kind) && sourceIdOf(task, byId, byName);
-    const source = sourceId ? sourcesById.get(sourceId) : undefined;
-    if (!kind || !isObserved(kind) || !source || isFileSource(source)) {
+    if (!kind || !isObserved(kind)) {
       continue;
     }
-    const key = `${source.id}:${kind}`;
-    const group = groups.get(key) ?? { source, kind, tasks: [] };
+    const sourceId = sourceIdOf(task, byId, byName);
+    const source = sourceId ? sourcesById.get(sourceId) : sourceFromTarget(task);
+    if (!source || isFileSource(source)) {
+      continue;
+    }
+    const resourceType = kind === 'dataset' ? resourceTypeOf(task) : undefined;
+    const key = `${source.id}:${kind}${resourceType ? `:${resourceType}` : ''}`;
+    const group = groups.get(key) ?? { source, kind, resourceType, tasks: [] };
     group.tasks.push(task);
     groups.set(key, group);
   }
-  for (const group of groups.values()) {
-    const observed = inferObserved(group.tasks, display, { now });
+  for (const [key, group] of groups) {
+    const tasks = newestFirst(group.tasks);
+    const observed = inferObserved(tasks, display, { now });
     rows.push({
       ...base(group.source, group.kind),
+      key,
+      resourceType: group.resourceType,
       mode: 'observed',
       scheduleState: 'loaded',
       observed,
-      lastRun: group.tasks[0],
+      lastRun: tasks[0],
       hours: observed.hours,
       daily: true,
     });
   }
 
-  return rows.sort((a, b) => a.sourceName.localeCompare(b.sourceName) || (KIND_ORDER.get(a.kind) ?? 0) - (KIND_ORDER.get(b.kind) ?? 0));
+  return rows.sort(
+    (a, b) =>
+      a.sourceName.localeCompare(b.sourceName) ||
+      (KIND_ORDER.get(a.kind) ?? 0) - (KIND_ORDER.get(b.kind) ?? 0) ||
+      (a.resourceType ?? '').localeCompare(b.resourceType ?? ''),
+  );
 }
 
 export interface HourBucket {

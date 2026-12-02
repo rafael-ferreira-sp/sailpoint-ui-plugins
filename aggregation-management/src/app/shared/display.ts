@@ -80,7 +80,27 @@ export interface ResultCount {
   readonly value: unknown;
 }
 
-const COUNT_ATTRIBUTES = ['total', 'created', 'updated', 'deleted', 'optimized', 'ignored'] as const;
+/** Counters tasks report in `attributes`, in display order. Real payloads send them as strings (`total: "121"`). */
+const COUNT_ATTRIBUTES = [
+  'total',
+  'created',
+  'updated',
+  'deleted',
+  'groupsCreated',
+  'actual_added',
+  'actual_changed',
+  'actual_deleted',
+  'actual_skipped',
+  'actual_errored',
+  'optimized',
+  'ignored',
+] as const;
+
+/** A count given as a number or a numeric string. */
+function countValue(value: unknown): number | undefined {
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) && number >= 0 ? number : undefined;
+}
 
 /** Result counters a finished task reports through `returns` + `attributes`. */
 export function resultCounts(task: Pick<TaskStatus, 'returns' | 'attributes'>): ResultCount[] {
@@ -91,32 +111,43 @@ export function resultCounts(task: Pick<TaskStatus, 'returns' | 'attributes'>): 
   if (fromReturns.length > 0) {
     return fromReturns.filter((c) => typeof c.value === 'number' || typeof c.value === 'string');
   }
-  return COUNT_ATTRIBUTES.filter((name) => typeof attributes[name] === 'number').map((name) => ({ label: name, value: attributes[name] }));
+  return COUNT_ATTRIBUTES.flatMap((name) => {
+    const value = countValue(attributes[name]);
+    return value === undefined ? [] : [{ label: name, value }];
+  });
 }
 
 const OBJECT_COUNT_ATTRIBUTES = ['total', 'totalObjects', 'objectsAggregated', 'count'] as const;
 
 /**
- * Number of objects a run aggregated, when it reports one. Account and entitlement
- * runs report `total`; dataset and discovery runs may not, so this returns
- * `undefined` rather than guessing.
+ * Number of objects a run aggregated: `attributes.total` (a string in real payloads,
+ * for account, entitlement and resource runs), or `undefined` when a run reports none.
  */
 export function objectCount(task: Pick<TaskStatus, 'returns' | 'attributes'>): number | undefined {
   const attributes = task.attributes ?? {};
   for (const name of OBJECT_COUNT_ATTRIBUTES) {
-    const value = attributes[name];
-    const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-    if (typeof number === 'number' && Number.isFinite(number) && number >= 0) {
-      return number;
+    const value = countValue(attributes[name]);
+    if (value !== undefined) {
+      return value;
     }
   }
   return undefined;
 }
 
+const CHANGE_LABELS: Readonly<Record<string, string>> = {
+  created: 'created',
+  updated: 'updated',
+  deleted: 'deleted',
+  groupsCreated: 'created',
+  actual_added: 'added',
+  actual_changed: 'changed',
+  actual_deleted: 'deleted',
+};
+
 /** Short `created 4 · updated 2 · deleted 1` summary for tables. */
 export function changeSummary(task: Pick<TaskStatus, 'returns' | 'attributes'>): string {
-  const counts = resultCounts(task).filter((c) => ['created', 'updated', 'deleted'].includes(c.label));
-  return counts.length ? counts.map((c) => `${c.label} ${String(c.value)}`).join(' · ') : '—';
+  const counts = resultCounts(task).filter((c) => c.label in CHANGE_LABELS);
+  return counts.length ? counts.map((c) => `${CHANGE_LABELS[c.label]} ${String(c.value)}`).join(' · ') : '—';
 }
 
 export function messageText(message: { localizedText?: { message?: string } | null; key?: string }): string {

@@ -113,6 +113,41 @@ describe('SchedulesComponent', () => {
     expect(counts).toEqual(['1,200 objects', '-']);
   });
 
+  it('shows real resource runs per resource type with their count, created time and running status', async () => {
+    const resource = (id: string, uniqueName: string, created: string, extra: Partial<TaskStatus> = {}): TaskStatus => ({
+      id,
+      type: 'QUARTZ',
+      uniqueName,
+      parentName: null,
+      launcher: 'cloudadmin',
+      launched: null,
+      target: { type: 'APPLICATION', id: 's1', name: 'Workday' },
+      created,
+      completed: created,
+      completionStatus: 'SUCCESS',
+      returns: [],
+      attributes: { total: '121', actual_added: '121' },
+      taskDefinitionSummary: { uniqueName: 'Resource Aggregation', parentName: 'Resource Aggregation' },
+      ...extra,
+    });
+    data.observedTasks.set([
+      resource('r1', 'Resource Aggregation - (azure:foundry)', '2026-01-14T09:00:00Z'),
+      resource('r2', 'Resource Aggregation - (microsoft:agent365) - 32111e4cd1ff423dad631dce42fc78cc', '2026-01-14T10:00:00Z', {
+        completionStatus: null,
+        completed: null,
+      }),
+    ]);
+    const { all } = await render({ isOrgAdmin: true });
+    const observed = Array.from(all('[data-testid="schedule-row"]')).filter((row) => row.querySelector('[data-testid="mode-observed"]'));
+    expect(observed.map((row) => row.querySelector('[data-testid="kind"]')?.textContent?.trim())).toEqual([
+      'Resource (azure:foundry)',
+      'Resource (microsoft:agent365)',
+    ]);
+    expect(observed[0].textContent).toContain('121 objects');
+    expect(observed[0].textContent).toContain('Seen at 04:00');
+    expect(observed[1].textContent).toContain('Running');
+  });
+
   it('offers Start only for account and entitlement rows, and schedule editing only for those', async () => {
     const { all } = await render({ isOrgAdmin: true });
     expect(all('[data-testid="start-aggregation"]').length).toBe(2);

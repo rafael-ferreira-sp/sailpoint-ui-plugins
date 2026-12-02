@@ -152,11 +152,48 @@ describe('buildRows', () => {
     expect(observed[0].lastRun?.id).toBeDefined();
   });
 
-  it('shows no hours for observed rows without a regular pattern', () => {
+  it('shows the hours of the few runs there are when there are too few for a pattern', () => {
     const rows = buildRows(input({ sources: [SAAS], schedules: new Map(), observedTasks: datasetRuns('s1', [4], 2) }));
     const observed = rows.find((r) => r.mode === 'observed');
     expect(observed?.observed?.status).toBe('insufficient');
-    expect(observed?.hours).toEqual([]);
+    expect(observed?.hours).toEqual([4]);
+  });
+
+  it('shows no hours for irregular observed rows', () => {
+    const scattered = Array.from({ length: 24 }, (_, hour) => datasetRuns('s1', [hour], 1)[0]);
+    const rows = buildRows(input({ sources: [SAAS], schedules: new Map(), observedTasks: scattered }));
+    expect(rows.find((r) => r.mode === 'observed')).toMatchObject({ hours: [], observed: { status: 'irregular' } });
+  });
+
+  it('keeps one row per resource type and ignores account runs', () => {
+    const named = (uniqueName: string, created: string) => ({
+      id: uniqueName + created,
+      type: 'QUARTZ',
+      uniqueName,
+      target: { id: 's1' },
+      created,
+      taskDefinitionSummary: { uniqueName: 'Resource Aggregation', parentName: 'Resource Aggregation' },
+    });
+    const account = {
+      ...named('Cloud Account Aggregation', '2026-11-30T09:00:00Z'),
+      taskDefinitionSummary: { parentName: 'Cloud Account Aggregation' },
+    };
+    const rows = buildRows(
+      input({
+        sources: [SAAS],
+        schedules: new Map(),
+        observedTasks: [
+          named('Resource Aggregation - (azure:foundry)', '2026-11-29T03:00:00Z'),
+          account,
+          named(`Resource Aggregation - (azure:foundry) - ${'0f'.repeat(16)}`, '2026-11-30T08:00:00Z'),
+          named('Resource Aggregation - (microsoft:agent365)', '2026-11-30T02:00:00Z'),
+        ],
+      }),
+    ).filter((r) => r.mode === 'observed');
+    expect(rows.map((r) => [r.key, r.lastRun?.created])).toEqual([
+      ['s1:dataset:Resource Aggregation - (azure:foundry)', '2026-11-30T08:00:00Z'],
+      ['s1:dataset:Resource Aggregation - (microsoft:agent365)', '2026-11-30T02:00:00Z'],
+    ]);
   });
 });
 

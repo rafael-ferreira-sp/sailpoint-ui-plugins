@@ -55,6 +55,23 @@ describe('display helpers', () => {
     ]);
   });
 
+  it('reads counts sent as strings, as real payloads do', () => {
+    const resource = {
+      returns: [],
+      attributes: { total: '121', actual_added: '121', actual_changed: '0', actual_deleted: '0', optimized: 'false' },
+    };
+    expect(objectCount(resource)).toBe(121);
+    expect(resultCounts(resource)).toEqual([
+      { label: 'total', value: 121 },
+      { label: 'actual_added', value: 121 },
+      { label: 'actual_changed', value: 0 },
+      { label: 'actual_deleted', value: 0 },
+    ]);
+    expect(changeSummary(resource)).toBe('added 121 · changed 0 · deleted 0');
+    expect(changeSummary({ returns: [], attributes: { total: '12', groupsCreated: '2' } })).toBe('created 2');
+    expect(objectCount({ attributes: { total: '' } })).toBeUndefined();
+  });
+
   it('detects delimited-file sources', () => {
     expect(isFileSource({ connectionType: 'file' })).toBe(true);
     expect(isFileSource({ connectionType: 'direct' })).toBe(false);
