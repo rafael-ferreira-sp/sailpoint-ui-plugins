@@ -1,0 +1,84 @@
+<section class="aggregation-tasks">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title spds-h4">{{ 'aggregationTasks.heading' | translate }}</h1>
+      @if (canView() && !loading() && !error()) {
+        <span class="muted" data-testid="summary">{{
+          'aggregationTasks.summary' | translate: { loaded: loaded(), rows: rows().length }
+        }}</span>
+      }
+    </div>
+    @if (canView()) {
+      <p-button
+        [label]="'common.refresh' | translate"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="loading()"
+        (onClick)="refresh()"
+      />
+    }
+  </header>
+
+  @if (!canView()) {
+    <p-message severity="info" [text]="'aggregationTasks.noAccess' | translate" data-testid="no-access" />
+  } @else {
+    @if (error(); as message) {
+      <p-message severity="error" [text]="'aggregationTasks.loadError' | translate: { message }" data-testid="load-error" />
+    }
+    @if (truncated()) {
+      <p-message
+        severity="warn"
+        [text]="'aggregationTasks.truncated' | translate: { loaded: loaded(), total: total() ?? ('common.unknown' | translate) }"
+        data-testid="truncated"
+      />
+    }
+    <p-table
+      [value]="rows()"
+      dataKey="key"
+      sortField="endMs"
+      [sortOrder]="-1"
+      [paginator]="true"
+      [rows]="25"
+      [rowsPerPageOptions]="[25, 50, 100]"
+      [loading]="loading()"
+      [tableStyle]="{ 'min-width': '50rem' }"
+    >
+      <ng-template #header>
+        <tr>
+          <th pSortableColumn="source">{{ 'aggregationTasks.columns.source' | translate }} <p-sortIcon field="source" /></th>
+          <th pSortableColumn="aggregationType">
+            {{ 'aggregationTasks.columns.aggregationType' | translate }} <p-sortIcon field="aggregationType" />
+          </th>
+          <th pSortableColumn="endMs">{{ 'aggregationTasks.columns.endTime' | translate }} <p-sortIcon field="endMs" /></th>
+          <th pSortableColumn="completionStatus">
+            {{ 'aggregationTasks.columns.status' | translate }} <p-sortIcon field="completionStatus" />
+          </th>
+          <th pSortableColumn="total">{{ 'aggregationTasks.columns.objects' | translate }} <p-sortIcon field="total" /></th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-item>
+        @let row = asRow(item);
+        <tr data-testid="task-row">
+          <td data-testid="source">{{ row.source ?? ('common.none' | translate) }}</td>
+          <td data-testid="aggregation-type">{{ row.aggregationType ?? ('common.none' | translate) }}</td>
+          <td data-testid="end-time">
+            @if (row.endTime) {
+              {{ row.endTime | date: 'medium' }}
+            } @else {
+              {{ 'common.none' | translate }}
+            }
+          </td>
+          <td data-testid="status">
+            <p-tag [value]="'completion.' + completionKey(row) | translate" [severity]="completionSeverity(row)" />
+          </td>
+          <td data-testid="objects">{{ row.total === null ? ('common.none' | translate) : row.total.toLocaleString() }}</td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="5">{{ (loading() ? 'common.loading' : 'aggregationTasks.empty') | translate }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</section>

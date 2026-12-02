@@ -41,6 +41,8 @@ export interface StartedAggregation {
 }
 
 const MAX_PAGE = 250;
+/** Upper bound for the full task-status listing: 40 pages of 250. */
+export const MAX_LISTED_TASKS = 10_000;
 /** Upper bound for fleet-wide listings: 20 pages of 250. */
 const MAX_LISTED_SOURCES = 5000;
 const HEALTHY = 'SOURCE_STATE_HEALTHY';
@@ -82,6 +84,28 @@ export class AggregationApiService {
 
   async getSource(id: string): Promise<Source> {
     return (await this.api.request<Source, 'getSource'>('getSource', { params: { id } })).data;
+  }
+
+  /**
+   * Every task from `GET /task-status/v1`, paged at the API maximum with `limit`, `offset` and
+   * `count=true` (for `X-Total-Count`). No filter, `type` or sort is sent. Stops once the total is
+   * reached, or at `maxTasks` (`truncated` says tasks were left behind).
+   */
+  async listAllTaskStatus(maxTasks = MAX_LISTED_TASKS): Promise<{ items: TaskStatus[]; total?: number; truncated: boolean }> {
+    const items: TaskStatus[] = [];
+    let total: number | undefined;
+    for (let offset = 0; offset < maxTasks; offset += MAX_PAGE) {
+      const response = await this.api.request<TaskStatus[], 'listTaskStatus'>('listTaskStatus', {
+        query: { limit: MAX_PAGE, offset, count: true },
+      });
+      const page = response.data ?? [];
+      items.push(...page);
+      total = response.totalCount ?? total;
+      if (page.length < MAX_PAGE || (total !== undefined && items.length >= total)) {
+        return { items, total, truncated: false };
+      }
+    }
+    return { items, total, truncated: true };
   }
 
   /**

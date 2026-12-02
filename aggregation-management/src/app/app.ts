@@ -33,12 +33,13 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.translate
-      .stream(['nav.sources', 'nav.schedules', 'nav.running'])
+      .stream(['nav.sources', 'nav.schedules', 'nav.aggregationTasks', 'nav.running'])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((labels) => {
         this.navigationItems = [
           { label: labels['nav.sources'], routerLink: '/', routerLinkActiveOptions: { exact: true } },
           { label: labels['nav.schedules'], routerLink: '/schedules' },
+          { label: labels['nav.aggregationTasks'], routerLink: '/aggregation-tasks' },
           { label: labels['nav.running'], routerLink: '/tasks' },
         ];
       });
