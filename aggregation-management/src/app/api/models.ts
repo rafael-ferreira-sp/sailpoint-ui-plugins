@@ -91,19 +91,6 @@ export interface LoadEntitlementsResult {
   readonly created?: string;
 }
 
-export type AccountAggregationPhase = 'STARTED' | 'ACCOUNTS_COLLECTED' | 'COMPLETED' | 'CANCELLED' | 'RETRIED' | 'TERMINATED' | 'NOT_FOUND';
-
-export interface AccountAggregationStatus {
-  readonly start?: string;
-  readonly status: AccountAggregationPhase;
-  readonly totalAccounts?: number;
-  readonly processedAccounts?: number;
-  readonly totalAccountsMarkedForDeletion?: number;
-  readonly deletedAccounts?: number;
-  readonly totalIdentities?: number;
-  readonly processedIdentities?: number;
-}
-
 export type AggregationKind = 'account' | 'entitlement';
 
 /** Schedule types the sources `/schedules` API accepts. */
@@ -124,9 +111,4 @@ export interface ManagedCluster {
   readonly name?: string;
   /** Untyped in the spec. `gmtOffset` (e.g. `-5`) is the zone VA-connected schedules run in. */
   readonly configuration?: Readonly<Record<string, string | number | null>> | null;
-}
-
-export interface Page<T> {
-  readonly items: readonly T[];
-  readonly total?: number;
 }

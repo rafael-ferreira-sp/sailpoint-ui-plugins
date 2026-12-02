@@ -1,4 +1,4 @@
-import { and, co, eq, inList, isNull, ne, quote } from './filters';
+import { and, eq, inList, isNull, quote } from './filters';
 
 describe('filter builders', () => {
   it('quotes and escapes values so input cannot alter the expression', () => {
@@ -7,8 +7,6 @@ describe('filter builders', () => {
   });
 
   it('builds the operators the plugin uses', () => {
-    expect(co('name', 'AD')).toBe('name co "AD"');
-    expect(ne('status', 'SOURCE_STATE_HEALTHY')).toBe('status ne "SOURCE_STATE_HEALTHY"');
     expect(isNull('completionStatus')).toBe('completionStatus isnull');
     expect(inList('sourceId', ['a', 'b'])).toBe('sourceId in ("a","b")');
     expect(() => inList('sourceId', [])).toThrow();

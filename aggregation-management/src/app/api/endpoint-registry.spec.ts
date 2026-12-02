@@ -11,8 +11,7 @@ import {
 import { API_ENDPOINTS, type EndpointKey } from './endpoints';
 
 /**
- * Narrowest scope set the endpoints need (Phase 1 plus the Scheduled aggregations
- * tab). The manifest may grant `sp:scopes:all` instead.
+ * Narrowest scope set the endpoints need. The manifest may grant `sp:scopes:all` instead.
  */
 const MINIMUM_SCOPES: readonly string[] = [
   'idn:sources:read',
@@ -37,15 +36,12 @@ describe('API version registry', () => {
     );
     expect(urls).toEqual({
       listSources: '/sources/v1',
-      getSource: '/sources/v1/X',
       startAccountAggregation: '/sources/v1/X/load-accounts',
       startEntitlementAggregation: '/sources/v1/X/load-entitlements',
       listSourceSchedules: '/sources/v1/X/schedules',
       createSourceSchedule: '/sources/v1/X/schedules',
       updateSourceSchedule: '/sources/v1/X/schedules/T',
-      getAccountAggregationStatus: '/account-aggregations/v1/X/status',
       listTaskStatus: '/task-status/v1',
-      getTaskStatus: '/task-status/v1/X',
       getOrgConfig: '/org-config/v1',
       listManagedClusters: '/managed-clusters/v1',
     });
@@ -56,23 +52,22 @@ describe('API version registry', () => {
     expect(resolveWithRegistry(registry, 'listSources').url).toBe('/sources/v2');
     expect(resolveWithRegistry(registry, 'startAccountAggregation', { id: 'a' }).url).toBe('/sources/v2/a/load-accounts');
     expect(resolveWithRegistry(registry, 'startEntitlementAggregation', { sourceId: 'a' }).url).toBe('/sources/v2/a/load-entitlements');
-    expect(resolveWithRegistry(registry, 'getTaskStatus', { id: 't' }).url).toBe('/task-status/v1/t');
-    expect(resolveWithRegistry(registry, 'getAccountAggregationStatus', { id: 't' }).url).toBe('/account-aggregations/v1/t/status');
+    expect(resolveWithRegistry(registry, 'listSourceSchedules', { sourceId: 'a' }).url).toBe('/sources/v2/a/schedules');
+    expect(resolveWithRegistry(registry, 'listTaskStatus').url).toBe('/task-status/v1');
   });
 
   it('lets one endpoint pin a different version than its service', () => {
     const registry: RegistryConfig = {
       services: API_SERVICES,
-      endpoints: { ...API_ENDPOINTS, getSource: { ...API_ENDPOINTS.getSource, version: 'v2' } },
+      endpoints: { ...API_ENDPOINTS, listSourceSchedules: { ...API_ENDPOINTS.listSourceSchedules, version: 'v2' } },
     };
-    expect(resolveWithRegistry(registry, 'getSource', { id: 'a' }).url).toBe('/sources/v2/a');
+    expect(resolveWithRegistry(registry, 'listSourceSchedules', { sourceId: 'a' }).url).toBe('/sources/v2/a/schedules');
     expect(resolveWithRegistry(registry, 'listSources').url).toBe('/sources/v1');
   });
 
   it('falls back to a legacy collection with the version-first layout', () => {
     const registry = withServices({ taskStatus: { basePath: 'task-status', version: { legacy: 'v2026' } } });
     expect(resolveWithRegistry(registry, 'listTaskStatus').url).toBe('/v2026/task-status');
-    expect(resolveWithRegistry(registry, 'getTaskStatus', { id: 't' }).url).toBe('/v2026/task-status/t');
     expect(versionPrefix('sources', { legacy: 'beta' })).toBe('/beta/sources');
   });
 
@@ -84,9 +79,9 @@ describe('API version registry', () => {
   });
 
   it('encodes path params and rejects missing ones', () => {
-    expect(resolveEndpoint('getSource', { id: 'a/b c' }).url).toBe('/sources/v1/a%2Fb%20c');
-    expect(() => resolveWithRegistry(DEFAULT_REGISTRY, 'getSource', {})).toThrow(/Missing path param "id"/);
-    expect(() => resolveWithRegistry(DEFAULT_REGISTRY, 'getSource', { id: '' })).toThrow(/Missing path param/);
+    expect(resolveEndpoint('listSourceSchedules', { sourceId: 'a/b c' }).url).toBe('/sources/v1/a%2Fb%20c/schedules');
+    expect(() => resolveWithRegistry(DEFAULT_REGISTRY, 'listSourceSchedules', {})).toThrow(/Missing path param "sourceId"/);
+    expect(() => resolveWithRegistry(DEFAULT_REGISTRY, 'listSourceSchedules', { sourceId: '' })).toThrow(/Missing path param/);
   });
 
   it('rejects unknown endpoints', () => {
@@ -102,8 +97,8 @@ describe('API version registry', () => {
   });
 
   it('types path params from the path template', () => {
-    // @ts-expect-error getSource requires `id`
-    expect(() => resolveEndpoint('getSource', {})).toThrow();
+    // @ts-expect-error listSourceSchedules requires `sourceId`
+    expect(() => resolveEndpoint('listSourceSchedules', {})).toThrow();
     // @ts-expect-error load-entitlements is keyed by `sourceId`, not `id`
     expect(() => resolveEndpoint('startEntitlementAggregation', { id: 'a' })).toThrow();
     expect(resolveEndpoint('startEntitlementAggregation', { sourceId: 'a' }).url).toBe('/sources/v1/a/load-entitlements');

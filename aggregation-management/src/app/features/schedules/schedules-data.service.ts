@@ -5,13 +5,12 @@ import type { ManagedCluster, ScheduleType, Source, SourceSchedule, TaskStatus }
 import { mapWithConcurrency } from '../../core/concurrency';
 import { PermissionsService } from '../../core/permissions.service';
 import { TtlCache } from '../../core/ttl-cache';
-import { latestRunsBySource } from '../fleet/fleet.component';
 import { errorMessage } from '../../shared/trigger-aggregation-dialog.component';
 import { parseGmtOffset } from '../../shared/time-zone';
 import { classifyTask } from '../../shared/task-kind';
 import { isObserved, type ConfigurableKind } from './aggregation-types';
 import { OBSERVED_WINDOW_DAYS } from './observed';
-import { isScheduleEligible, type LastRuns, type SchedulesState } from './schedule-rows';
+import { isScheduleEligible, latestRunsBySource, type LastRuns, type SchedulesState } from './schedule-rows';
 
 /** Requests in flight at once. The gateway allows 100 per 10 s per client. */
 export const LOAD_CONCURRENCY = 4;

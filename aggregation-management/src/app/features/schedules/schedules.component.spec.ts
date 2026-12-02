@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import type { UserCapabilities } from '@sailpoint/ui-plugin-sdk';
 import { MessageService } from 'primeng/api';
 
@@ -66,7 +65,6 @@ describe('SchedulesComponent', () => {
     TestBed.configureTestingModule({
       imports: [SchedulesComponent],
       providers: [
-        provideRouter([]),
         provideTranslateTesting(),
         MessageService,
         { provide: SailpointPluginService, useValue: pluginStub(capabilities) },
@@ -162,6 +160,29 @@ describe('SchedulesComponent', () => {
     expect(all('[data-testid="schedule-row"]').length).toBe(3);
     expect(all('[data-testid="start-aggregation"]').length).toBe(0);
     expect(all('[data-testid="edit-schedule"]').length).toBe(0);
+  });
+
+  it('shows source names as plain text, with no links to removed pages', async () => {
+    const { el, all } = await render({ isOrgAdmin: true });
+    expect(el.querySelectorAll('a').length).toBe(0);
+    const names = Array.from(all('[data-testid="source-name"]')).map((n) => n.textContent?.trim());
+    expect(names).toEqual(['Workday', 'Workday', 'Workday']);
+  });
+
+  it('stays on the page with a confirmation message after an aggregation starts', async () => {
+    const { fixture, component } = await render({ isOrgAdmin: true });
+    const messages = TestBed.inject(MessageService);
+    const added: string[] = [];
+    messages.messageObserver.subscribe((m) => added.push(String((Array.isArray(m) ? m[0] : m).summary)));
+    const started = component as unknown as {
+      trigger: { set(value: unknown): void; (): unknown };
+      onStarted(result: unknown): void;
+    };
+    started.trigger.set({ source: WORKDAY, action: 'account' });
+    started.onStarted({ source: WORKDAY, started: { taskId: 't1', kind: 'account' } });
+    fixture.detectChanges();
+    expect(started.trigger()).toBeNull();
+    expect(added).toEqual(['Account aggregation started on Workday.']);
   });
 
   it('opens the confirmation pop-up before starting an aggregation', async () => {

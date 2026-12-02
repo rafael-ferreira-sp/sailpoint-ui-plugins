@@ -61,8 +61,8 @@
         pInputText
         type="search"
         class="schedules__search"
-        [placeholder]="'fleet.search' | translate"
-        [attr.aria-label]="'fleet.search' | translate"
+        [placeholder]="'schedules.filters.search' | translate"
+        [attr.aria-label]="'schedules.filters.search' | translate"
         [ngModel]="search()"
         (ngModelChange)="search.set($event)"
       />
@@ -119,7 +119,7 @@
           <th>{{ 'schedules.columns.schedule' | translate }}</th>
           <th>{{ 'schedules.columns.lastRun' | translate }}</th>
           <th class="schedules__actions-col">
-            <span class="sr-only">{{ 'fleet.columns.actions' | translate }}</span>
+            <span class="sr-only">{{ 'schedules.columns.actions' | translate }}</span>
           </th>
         </tr>
       </ng-template>
@@ -127,7 +127,7 @@
         @let row = asRow(item);
         <tr data-testid="schedule-row">
           <td>
-            <a [routerLink]="['/sources', row.source.id]" class="schedules__name">{{ row.sourceName }}</a>
+            <span class="schedules__name" data-testid="source-name">{{ row.sourceName }}</span>
           </td>
           <td>
             <p-tag [value]="'health.' + row.health | translate" [severity]="healthSeverity[row.health]" [attr.title]="row.source.status" />

@@ -5,28 +5,6 @@
     "noAccess": "You don't have access to sources. Ask an administrator for the Source Admin or Source Sub-Admin user level.",
     "deprecated": "Some API versions this plugin uses are deprecated: {{endpoints}}. Update api-versions.ts."
   },
-  "nav": {
-    "label": "Plugin sections",
-    "sources": "Sources",
-    "running": "Running aggregations",
-    "schedules": "Scheduled aggregations",
-    "aggregationTasks": "Aggregation Tasks"
-  },
-  "aggregationTasks": {
-    "heading": "Aggregation Tasks",
-    "summary": "{{rows}} rows from {{loaded}} tasks",
-    "empty": "No tasks were returned by task status.",
-    "noAccess": "You don't have access to task status.",
-    "loadError": "Tasks could not be loaded: {{message}}",
-    "truncated": "Only the first {{loaded}} of {{total}} tasks were loaded, so older tasks are missing.",
-    "columns": {
-      "source": "Source",
-      "aggregationType": "Aggregation Type",
-      "endTime": "End Time",
-      "status": "Status",
-      "objects": "Number of Objects"
-    }
-  },
   "status": {
     "pending": "Connecting",
     "ready": "Connected",
@@ -35,13 +13,8 @@
   "common": {
     "refresh": "Refresh",
     "cancel": "Cancel",
-    "back": "Back to sources",
     "never": "No recent run",
-    "unknown": "Unknown",
     "loading": "Loading…",
-    "retry": "Retry",
-    "readOnly": "Read only",
-    "running": "Running",
     "none": "—"
   },
   "health": {
@@ -66,29 +39,6 @@
     "discovery": "Application discovery",
     "resourceType": "Resource ({{type}})"
   },
-  "fleet": {
-    "heading": "Sources",
-    "search": "Search by name",
-    "empty": "No sources match these filters.",
-    "loadError": "Sources could not be loaded: {{message}}",
-    "historyError": "Recent aggregation results could not be loaded: {{message}}",
-    "columns": {
-      "name": "Name",
-      "connector": "Connector",
-      "connection": "Connection",
-      "cluster": "Cluster",
-      "health": "Health",
-      "lastAccount": "Last account aggregation",
-      "lastEntitlement": "Last entitlement aggregation",
-      "actions": "Actions"
-    },
-    "actionsFor": "Actions for {{name}}"
-  },
-  "actions": {
-    "aggregateAccounts": "Aggregate accounts",
-    "aggregateEntitlements": "Aggregate entitlements",
-    "reaggregate": "Re-aggregate all accounts (unoptimized)"
-  },
   "confirm": {
     "account": {
       "title": "Aggregate accounts",
@@ -112,73 +62,6 @@
     "alreadyRunning": "An aggregation of this type is already running on this source. Starting another is likely to be rejected or queued.",
     "failed": "The aggregation could not be started: {{message}}",
     "forbidden": "You don't have permission to run this aggregation on this source."
-  },
-  "detail": {
-    "heading": "Source",
-    "type": "Type",
-    "connection": "Connection",
-    "cluster": "Cluster",
-    "authoritative": "Authoritative",
-    "healthChecked": "Health checked",
-    "yes": "Yes",
-    "no": "No",
-    "history": "Recent {{kind}}s",
-    "historyEmpty": "No runs in the last 90 days.",
-    "loadError": "The source could not be loaded: {{message}}"
-  },
-  "tasks": {
-    "heading": "Running aggregations",
-    "empty": "No aggregations are running.",
-    "noAccess": "You don't have access to task status.",
-    "loadError": "Running tasks could not be loaded: {{message}}",
-    "columns": {
-      "source": "Source",
-      "kind": "Type",
-      "started": "Started",
-      "elapsed": "Elapsed",
-      "progress": "Progress",
-      "launcher": "Launched by"
-    },
-    "open": "Monitor",
-    "lastUpdated": "Updated {{time}}"
-  },
-  "history": {
-    "started": "Started",
-    "completed": "Completed",
-    "duration": "Duration",
-    "result": "Result",
-    "counts": "Changes",
-    "open": "Details"
-  },
-  "monitor": {
-    "heading": "{{kind}}",
-    "waiting": "Waiting for the task to appear…",
-    "phase": "Phase",
-    "phases": {
-      "STARTED": "Collecting accounts from the source",
-      "ACCOUNTS_COLLECTED": "Processing changed accounts and identities",
-      "COMPLETED": "Completed",
-      "CANCELLED": "Cancelled",
-      "RETRIED": "Retried",
-      "TERMINATED": "Terminated",
-      "NOT_FOUND": "Detailed status no longer available"
-    },
-    "accounts": "Changed accounts processed",
-    "deletions": "Accounts deleted",
-    "identities": "Identities refreshed",
-    "percent": "Progress",
-    "progressText": "Status",
-    "started": "Started",
-    "completed": "Completed",
-    "elapsed": "Elapsed",
-    "results": "Results",
-    "messages": "Messages",
-    "noMessages": "No messages.",
-    "polling": "Live — updating automatically",
-    "stopped": "Finished — no longer updating",
-    "pollError": "Status could not be refreshed: {{message}}. Retrying.",
-    "notFound": "This task was not found. It may be older than 90 days.",
-    "noDetailAccess": "Detailed account progress is not available for your user level; showing task status only."
   },
   "schedules": {
     "heading": "Scheduled aggregations",
@@ -212,7 +95,8 @@
     "filters": {
       "allTypes": "All aggregation types",
       "allEntitlement": "Include sources with no entitlement runs",
-      "hour": "Hour {{hour}}"
+      "hour": "Hour {{hour}}",
+      "search": "Search by name"
     },
     "columns": {
       "source": "Source",
@@ -220,7 +104,8 @@
       "type": "Aggregation type",
       "mode": "Mode",
       "schedule": "Schedule / frequency",
-      "lastRun": "Last aggregation"
+      "lastRun": "Last aggregation",
+      "actions": "Actions"
     },
     "mode": {
       "scheduled": "Scheduled",

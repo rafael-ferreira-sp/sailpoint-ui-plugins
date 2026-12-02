@@ -14,47 +14,14 @@ describe('AggregationApiService', () => {
     service = TestBed.inject(AggregationApiService);
   });
 
-  it('lists sources by registry key with paging, count, sort and escaped filters', async () => {
-    request.mockResolvedValue({ data: [{ id: '1', name: 'AD' }], totalCount: 7 });
-    const page = await service.listSources({ offset: 50, limit: 500, sort: '-name', nameContains: ' HR "x" ', health: 'unhealthy' });
-
-    expect(request).toHaveBeenCalledWith('listSources', {
-      query: {
-        offset: 50,
-        limit: 250,
-        count: true,
-        sorters: '-name',
-        filters: 'name co "HR \\"x\\"" and status ne "SOURCE_STATE_HEALTHY"',
-      },
-    });
-    expect(page).toEqual({ items: [{ id: '1', name: 'AD' }], total: 7 });
-  });
-
-  it('omits filters when none apply', async () => {
-    request.mockResolvedValue({ data: [] });
-    await service.listSources({ offset: 0, limit: 25 });
-    expect(request.mock.calls[0][1].query.filters).toBeUndefined();
-  });
-
-  it('reads a page of recent tasks for the sources, with no type filter, and keeps the kind by parentName', async () => {
-    const task = (id: string, parentName: string, type: string) => ({ id, type, taskDefinitionSummary: { parentName } });
-    request.mockResolvedValue({
-      data: [
-        task('g1', 'Cloud Group Aggregation', 'QUARTZ'),
-        task('a1', 'Cloud Account Aggregation', 'QUARTZ'),
-        task('r1', 'Resource Aggregation', 'QUARTZ'),
-        task('g2', 'cloud group aggregation', 'ANYTHING'),
-      ],
-    });
-    const tasks = await service.listRecentAggregations('entitlement', ['a', 'b']);
-    expect(tasks.map((t) => t.id)).toEqual(['g1', 'g2']);
-    expect(request).toHaveBeenCalledWith('listTaskStatus', {
-      query: { limit: 250, offset: 0, sorters: '-created', filters: 'sourceId in ("a","b")' },
-    });
-    expect((await service.listRecentAggregations('entitlement', ['a'], 1)).map((t) => t.id)).toEqual(['g1']);
-    request.mockClear();
-    await expect(service.listRecentAggregations('account', [])).resolves.toEqual([]);
-    expect(request).not.toHaveBeenCalled();
+  it('lists every source page by registry key with paging, count and name sort, and no filters', async () => {
+    const page = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `S${i}` }));
+    request.mockResolvedValueOnce({ data: page(250), totalCount: 300 }).mockResolvedValueOnce({ data: page(50), totalCount: 300 });
+    await expect(service.listAllSources()).resolves.toHaveLength(300);
+    expect(request.mock.calls).toEqual([
+      ['listSources', { query: { offset: 0, limit: 250, count: true, sorters: 'name' } }],
+      ['listSources', { query: { offset: 250, limit: 250, count: true, sorters: 'name' } }],
+    ]);
   });
 
   it('queries running tasks with completionStatus isnull and no type filter, then classifies', async () => {
@@ -94,25 +61,8 @@ describe('AggregationApiService', () => {
     expect(request).toHaveBeenCalledWith('startEntitlementAggregation', { params: { sourceId: 's1' }, body: undefined });
   });
 
-  it('reads task and account aggregation status by id', async () => {
-    request.mockResolvedValueOnce({ data: { id: 't' } }).mockResolvedValueOnce({ data: { status: 'STARTED' } });
-    await service.getTaskStatus('t');
-    await service.getAccountAggregationStatus('t');
-    expect(request.mock.calls.map((c) => [c[0], c[1]])).toEqual([
-      ['getTaskStatus', { params: { id: 't' } }],
-      ['getAccountAggregationStatus', { params: { id: 't' } }],
-    ]);
-  });
-
   describe('scheduled aggregations', () => {
     const apiError = (status: number, endpoint: string) => new IscApiError({ status, endpoint, method: 'GET', url: '/x', body: undefined });
-
-    it('lists every source page', async () => {
-      const page = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `S${i}` }));
-      request.mockResolvedValueOnce({ data: page(250), totalCount: 300 }).mockResolvedValueOnce({ data: page(50), totalCount: 300 });
-      await expect(service.listAllSources()).resolves.toHaveLength(300);
-      expect(request.mock.calls.map((c) => c[1].query.offset)).toEqual([0, 250]);
-    });
 
     it('reads schedules and treats 404 and an empty body as none', async () => {
       request.mockResolvedValueOnce({ data: [{ type: 'ACCOUNT_AGGREGATION', cronExpression: '0 0 6 * * ?' }] });
@@ -190,42 +140,6 @@ describe('AggregationApiService', () => {
         .mockResolvedValueOnce({ data: page(['2026-01-03T00:00:00Z']) });
       await service.listRecentTasks({ sinceMs: Date.parse('2026-11-01T00:00:00Z'), maxPages: 8 });
       expect(request).toHaveBeenCalledTimes(3);
-    });
-
-    it('pages through every task with limit, offset and count only, using X-Total-Count', async () => {
-      const page = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `t${from + i}` }));
-      request
-        .mockResolvedValueOnce({ data: page(250), totalCount: 600 })
-        .mockResolvedValueOnce({ data: page(250, 250), totalCount: 600 })
-        .mockResolvedValueOnce({ data: page(100, 500), totalCount: 600 });
-      const result = await service.listAllTaskStatus();
-      expect(result).toMatchObject({ total: 600, truncated: false });
-      expect(result.items).toHaveLength(600);
-      expect(request.mock.calls.map((c) => [c[0], c[1]])).toEqual([
-        ['listTaskStatus', { query: { limit: 250, offset: 0, count: true } }],
-        ['listTaskStatus', { query: { limit: 250, offset: 250, count: true } }],
-        ['listTaskStatus', { query: { limit: 250, offset: 500, count: true } }],
-      ]);
-    });
-
-    it('stops at the total, or at a short page when no total is sent', async () => {
-      const page = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}` }));
-      request.mockResolvedValueOnce({ data: page(250), totalCount: 250 });
-      await expect(service.listAllTaskStatus()).resolves.toMatchObject({ truncated: false });
-      expect(request).toHaveBeenCalledTimes(1);
-      request.mockReset();
-      request.mockResolvedValueOnce({ data: page(250) }).mockResolvedValueOnce({ data: page(3) });
-      const result = await service.listAllTaskStatus();
-      expect(result.items).toHaveLength(253);
-      expect(request).toHaveBeenCalledTimes(2);
-    });
-
-    it('stops at the bound and says tasks were left behind', async () => {
-      request.mockResolvedValue({ data: Array.from({ length: 250 }, (_, i) => ({ id: `t${i}` })), totalCount: 100000 });
-      const result = await service.listAllTaskStatus(500);
-      expect(result).toMatchObject({ truncated: true, total: 100000 });
-      expect(result.items).toHaveLength(500);
-      expect(request).toHaveBeenCalledTimes(2);
     });
 
     it('does not retry on a 400 and lets the error through', async () => {

@@ -98,6 +98,23 @@ function sourceFromTarget(task: TaskStatus): Source | undefined {
   return id ? { id, name: task.target?.name || id } : undefined;
 }
 
+/**
+ * Picks the newest task per source. Tasks arrive newest first. The source is
+ * matched on `target.id`, falling back to `target.name`.
+ */
+export function latestRunsBySource(sources: readonly Source[], tasks: readonly TaskStatus[]): Map<string, TaskStatus> {
+  const byId = new Map(sources.map((s) => [s.id, s.id]));
+  const byName = new Map(sources.map((s) => [s.name, s.id]));
+  const latest = new Map<string, TaskStatus>();
+  for (const task of tasks) {
+    const sourceId = sourceIdOf(task, byId, byName);
+    if (sourceId && !latest.has(sourceId)) {
+      latest.set(sourceId, task);
+    }
+  }
+  return latest;
+}
+
 const KIND_ORDER = new Map(SCHEDULE_KINDS.map((kind, index) => [kind, index]));
 
 /** One row per source and aggregation type, in source name then type order. */
