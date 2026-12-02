@@ -192,6 +192,42 @@ describe('AggregationApiService', () => {
       expect(request).toHaveBeenCalledTimes(3);
     });
 
+    it('pages through every task with limit, offset and count only, using X-Total-Count', async () => {
+      const page = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `t${from + i}` }));
+      request
+        .mockResolvedValueOnce({ data: page(250), totalCount: 600 })
+        .mockResolvedValueOnce({ data: page(250, 250), totalCount: 600 })
+        .mockResolvedValueOnce({ data: page(100, 500), totalCount: 600 });
+      const result = await service.listAllTaskStatus();
+      expect(result).toMatchObject({ total: 600, truncated: false });
+      expect(result.items).toHaveLength(600);
+      expect(request.mock.calls.map((c) => [c[0], c[1]])).toEqual([
+        ['listTaskStatus', { query: { limit: 250, offset: 0, count: true } }],
+        ['listTaskStatus', { query: { limit: 250, offset: 250, count: true } }],
+        ['listTaskStatus', { query: { limit: 250, offset: 500, count: true } }],
+      ]);
+    });
+
+    it('stops at the total, or at a short page when no total is sent', async () => {
+      const page = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}` }));
+      request.mockResolvedValueOnce({ data: page(250), totalCount: 250 });
+      await expect(service.listAllTaskStatus()).resolves.toMatchObject({ truncated: false });
+      expect(request).toHaveBeenCalledTimes(1);
+      request.mockReset();
+      request.mockResolvedValueOnce({ data: page(250) }).mockResolvedValueOnce({ data: page(3) });
+      const result = await service.listAllTaskStatus();
+      expect(result.items).toHaveLength(253);
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops at the bound and says tasks were left behind', async () => {
+      request.mockResolvedValue({ data: Array.from({ length: 250 }, (_, i) => ({ id: `t${i}` })), totalCount: 100000 });
+      const result = await service.listAllTaskStatus(500);
+      expect(result).toMatchObject({ truncated: true, total: 100000 });
+      expect(result.items).toHaveLength(500);
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+
     it('does not retry on a 400 and lets the error through', async () => {
       request.mockRejectedValueOnce(apiError(400, 'listTaskStatus'));
       await expect(service.listRecentTasks()).rejects.toBeInstanceOf(IscApiError);

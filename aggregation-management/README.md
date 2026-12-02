@@ -16,6 +16,7 @@ The scaffold's build setup, manifest, SDK wiring (`SailpointPluginService`, `pro
 | Sources                      | `/`           | Server-paged, sortable source grid with name search and a health filter. It shows the last account and entitlement aggregation per source, refreshed every 30 s, and a row menu to start aggregations. |
 | Source detail                | `/sources/:id` | Source facts, action buttons and the 20 most recent runs of each kind.                                                                                                                                      |
 | Scheduled aggregations       | `/schedules`  | 24-hour load chart and a table of every source's aggregation schedules, with edit and start actions. See [Scheduled aggregations](#scheduled-aggregations). |
+| Aggregation Tasks            | `/aggregation-tasks` | A plain list of what `GET /task-status/v1` returns. See [Aggregation Tasks](#aggregation-tasks). |
 | Running aggregations         | `/tasks`      | Board of in-progress account and entitlement aggregations across the tenant, refreshed every 20 s.                                                                                                           |
 | Live monitor                 | `/tasks/:id`  | Phase, progress bars, results and messages for one aggregation. Polls every 5 s for the first 2 min, then every 10 s, then every 30 s after 10 min. Stops when the task finishes.                             |
 
@@ -24,6 +25,17 @@ Every trigger opens a confirmation pop-up:
 - **Aggregate accounts / entitlements:** explains that removed accounts or entitlements are deleted from ISC. It warns if an aggregation of that kind is already running on the source.
 - **Re-aggregate all accounts (unoptimized):** the destructive option. You must type the source name exactly to enable the button.
 - **Delimited-file sources:** you must choose a CSV before starting.
+
+## Aggregation Tasks
+
+The **Aggregation Tasks** tab (`/aggregation-tasks`) is a separate, simple list of tasks. It does not use the schedule, source or classification logic of the other tabs.
+
+- **Data.** Only `GET /task-status/v1` (registry key `listTaskStatus`, version in `api-versions.ts`). No `filters`, `type` or `sorters` is sent. Pages of 250 are read with `limit`, `offset` and `count=true` (for `X-Total-Count`) until the total is reached or a short page arrives. The bound is 10,000 tasks (40 requests, one after another); past it a warning says how many of the total were loaded. **Refresh** reloads.
+- **Columns**, each from one attribute: Source = `target.name`; Aggregation Type = `uniqueName`, as sent; End Time = `completed`; Status = `completionStatus` (`null` reads Running); Number of Objects = `attributes.total` parsed from its numeric string (a dash when missing or not a number). A missing source name, type or end time also shows a dash.
+- **De-duplication.** Rows with the same Source, Aggregation Type, Status and Number of Objects collapse to the one with the latest `completed`. A task with no `completed` counts as the latest.
+- **Order.** End Time, newest first, with tasks that have no completed time (running) first. Columns are sortable and the table pages (25, 50 or 100 rows).
+- **Nothing is filtered out.** Cloud Account Aggregation, resource, refresh and any other task all show, and a task's source does not need to exist in `GET /sources/v1`.
+- **Access.** Users without a task-status level see a "no access" message; a `403` is shown as an error.
 
 ## Scheduled aggregations
 

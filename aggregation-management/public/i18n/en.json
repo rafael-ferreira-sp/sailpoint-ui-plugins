@@ -9,7 +9,23 @@
     "label": "Plugin sections",
     "sources": "Sources",
     "running": "Running aggregations",
-    "schedules": "Scheduled aggregations"
+    "schedules": "Scheduled aggregations",
+    "aggregationTasks": "Aggregation Tasks"
+  },
+  "aggregationTasks": {
+    "heading": "Aggregation Tasks",
+    "summary": "{{rows}} rows from {{loaded}} tasks",
+    "empty": "No tasks were returned by task status.",
+    "noAccess": "You don't have access to task status.",
+    "loadError": "Tasks could not be loaded: {{message}}",
+    "truncated": "Only the first {{loaded}} of {{total}} tasks were loaded, so older tasks are missing.",
+    "columns": {
+      "source": "Source",
+      "aggregationType": "Aggregation Type",
+      "endTime": "End Time",
+      "status": "Status",
+      "objects": "Number of Objects"
+    }
   },
   "status": {
     "pending": "Connecting",

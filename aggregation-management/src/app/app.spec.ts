@@ -39,6 +39,7 @@ describe('App', () => {
     expect(el.querySelector('[data-testid="standalone"]')).toBeNull();
     expect(el.textContent).toContain(en.nav.sources);
     expect(el.textContent).toContain(en.nav.schedules);
+    expect(el.textContent).toContain(en.nav.aggregationTasks);
     expect(el.textContent).toContain(en.nav.running);
   });
 
