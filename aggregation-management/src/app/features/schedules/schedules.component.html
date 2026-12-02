@@ -132,7 +132,7 @@
           <td>
             <p-tag [value]="'health.' + row.health | translate" [severity]="healthSeverity[row.health]" [attr.title]="row.source.status" />
           </td>
-          <td>{{ 'kind.' + row.kind | translate }}</td>
+          <td [attr.title]="row.resourceType" data-testid="kind">{{ kindText(row) }}</td>
           <td>
             @if (row.scheduleState === 'loaded') {
               <p-tag

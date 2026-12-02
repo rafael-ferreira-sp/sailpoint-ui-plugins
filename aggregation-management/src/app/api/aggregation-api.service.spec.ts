@@ -171,6 +171,27 @@ describe('AggregationApiService', () => {
       expect(request).not.toHaveBeenCalled();
     });
 
+    it('sorts tasks by created client-side, since the API does not return them in order', async () => {
+      request.mockResolvedValueOnce({
+        data: [
+          { id: 'mid', created: '2026-11-30T00:00:00Z' },
+          { id: 'new', created: '2026-12-01T00:00:00Z' },
+          { id: 'old', created: '2026-11-01T00:00:00Z' },
+        ],
+      });
+      expect((await service.listRecentTasks()).map((t) => t.id)).toEqual(['new', 'mid', 'old']);
+    });
+
+    it('keeps paging while any task of a page is inside the window, as pages are not in created order', async () => {
+      const page = (created: string[]) => Array.from({ length: 250 }, (_, i) => ({ id: `t${i}`, created: created[i % created.length] }));
+      request
+        .mockResolvedValueOnce({ data: page(['2026-12-01T00:00:00Z', '2026-01-01T00:00:00Z']) })
+        .mockResolvedValueOnce({ data: page(['2026-01-02T00:00:00Z', '2026-11-20T00:00:00Z']) })
+        .mockResolvedValueOnce({ data: page(['2026-01-03T00:00:00Z']) });
+      await service.listRecentTasks({ sinceMs: Date.parse('2026-11-01T00:00:00Z'), maxPages: 8 });
+      expect(request).toHaveBeenCalledTimes(3);
+    });
+
     it('does not retry on a 400 and lets the error through', async () => {
       request.mockRejectedValueOnce(apiError(400, 'listTaskStatus'));
       await expect(service.listRecentTasks()).rejects.toBeInstanceOf(IscApiError);

@@ -47,7 +47,8 @@
     "account": "Account aggregation",
     "entitlement": "Entitlement aggregation",
     "dataset": "Dataset / resource aggregation",
-    "discovery": "Application discovery"
+    "discovery": "Application discovery",
+    "resourceType": "Resource ({{type}})"
   },
   "fleet": {
     "heading": "Sources",
@@ -219,7 +220,7 @@
     "observed": {
       "regular": "Typically around {{hours}}",
       "irregular": "Irregular",
-      "insufficient": "Not enough runs to tell",
+      "insufficient": "Seen at {{hours}}, too few runs to tell a pattern",
       "basedOn": "Inferred from {{count}} runs in the last {{days}} days. This is an estimate, not a configured schedule.",
       "includesManual": "Runs started by people could not be told apart from automatic ones, so all runs were used."
     },

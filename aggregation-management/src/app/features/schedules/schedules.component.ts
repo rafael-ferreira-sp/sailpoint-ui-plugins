@@ -16,6 +16,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { PermissionsService } from '../../core/permissions.service';
 import { formatCron } from '../../shared/cron';
 import { HEALTH_SEVERITY, completionKey, completionSeverity, objectCount, type TagSeverity } from '../../shared/display';
+import { resourceTypeDetail } from '../../shared/task-kind';
 import { resolveDisplayZone, formatInstant, zoneLabel, type DisplayZoneMode } from '../../shared/time-zone';
 import {
   TriggerAggregationDialogComponent,
@@ -169,10 +170,8 @@ export class SchedulesComponent implements OnInit {
     if (!observed) {
       return '';
     }
-    if (observed.status === 'regular') {
-      return this.translate.instant('schedules.observed.regular', { hours: observed.hours.map((h) => this.hourLabel(h)).join(', ') });
-    }
-    return this.translate.instant(`schedules.observed.${observed.status}`);
+    const hours = observed.hours.map((h) => this.hourLabel(h)).join(', ');
+    return this.translate.instant(`schedules.observed.${observed.status}`, { hours });
   }
 
   protected observedTooltip(row: ScheduleRow): string {
@@ -188,9 +187,16 @@ export class SchedulesComponent implements OnInit {
     return row.zoneKnown ? zoneLabel(row.executionZone) : this.translate.instant('schedules.zoneUnknown');
   }
 
+  protected kindText(row: ScheduleRow): string {
+    const detail = row.resourceType ? resourceTypeDetail(row.resourceType) : undefined;
+    return detail ? this.translate.instant('kind.resourceType', { type: detail }) : this.translate.instant(`kind.${row.kind}`);
+  }
+
+  /** Observed rows show when the run was created, their observed execution time. */
   protected lastRunTime(row: ScheduleRow): string {
     const run = row.lastRun;
-    return run ? formatInstant(run.completed ?? run.launched ?? run.created ?? '', this.display().zone, this.locale()) : '';
+    const at = row.mode === 'observed' ? (run?.created ?? run?.launched) : (run?.completed ?? run?.launched ?? run?.created);
+    return run ? formatInstant(at ?? '', this.display().zone, this.locale()) : '';
   }
 
   protected lastRunCount(row: ScheduleRow): string {

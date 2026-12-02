@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { and, co, eq, inList, isNull, ne } from './filters';
-import { classifyTask } from '../shared/task-kind';
+import { classifyTask, createdMs, newestFirst } from '../shared/task-kind';
 import { IscApiError } from './isc-api-error';
 import { IscApiService } from './isc-api.service';
 import {
@@ -105,12 +105,12 @@ export class AggregationApiService {
         filters: and(isNull('completionStatus'), sourceId ? eq('sourceId', sourceId) : undefined),
       },
     });
-    return (response.data ?? []).filter((task) => classifyTask(task) === kind);
+    return newestFirst((response.data ?? []).filter((task) => classifyTask(task) === kind));
   }
 
   /**
-   * Newest-first tasks of any kind, up to `maxPages` pages of 250, stopping once a page reaches back
-   * before `sinceMs` (`created` cannot be filtered). Only paging and `sorters=-created` are sent,
+   * Tasks of any kind, sorted client-side by `created`, newest first, up to `maxPages` pages of 250,
+   * stopping once a whole page is older than `sinceMs` (`created` cannot be filtered). Only paging and `sorters=-created` are sent,
    * plus a `sourceId` filter when `sourceIds` is given. There is no `type` filter: callers classify
    * the tasks themselves.
    */
@@ -128,12 +128,13 @@ export class AggregationApiService {
       });
       const items = response.data ?? [];
       tasks.push(...items);
-      const oldest = Date.parse(items[items.length - 1]?.created ?? '');
-      if (items.length < MAX_PAGE || (options.sinceMs !== undefined && Number.isFinite(oldest) && oldest < options.sinceMs)) {
+      // The list is not reliably in `created` order, so a page is past the window only when all of it is.
+      const newest = Math.max(...items.map(createdMs).filter(Number.isFinite));
+      if (items.length < MAX_PAGE || (options.sinceMs !== undefined && Number.isFinite(newest) && newest < options.sinceMs)) {
         break;
       }
     }
-    return tasks;
+    return newestFirst(tasks);
   }
 
   async getTaskStatus(id: string): Promise<TaskStatus> {

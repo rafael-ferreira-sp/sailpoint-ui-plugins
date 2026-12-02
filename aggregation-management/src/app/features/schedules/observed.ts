@@ -1,5 +1,6 @@
 import type { TaskStatus } from '../../api/models';
 import { hourInZone, type Zone } from '../../shared/time-zone';
+import { hasRunSuffix } from '../../shared/task-kind';
 import { isAutomaticLauncher } from './aggregation-types';
 
 export const OBSERVED_WINDOW_DAYS = 30;
@@ -17,7 +18,11 @@ export interface ObservedSchedule {
   /** Runs the inference used. */
   readonly samples: number;
   readonly windowDays: number;
-  /** Hours of the day (0-23, in the display zone) in which runs typically start. Empty unless `regular`. */
+  /**
+   * Hours of the day (0-23, in the display zone) in which runs typically start. For `insufficient`,
+   * the hours of the few runs there are (at least the newest run), so a single run still shows up.
+   * Empty for `irregular`.
+   */
   readonly hours: readonly number[];
   /** Manual runs could not be told apart, so every run was used. */
   readonly includesManual: boolean;
@@ -28,14 +33,23 @@ export interface InferOptions {
   readonly windowDays?: number;
 }
 
+/** `created` is the observed execution time; resource runs report `launched: null`. */
 function startOf(task: TaskStatus): number {
-  return Date.parse(task.launched ?? task.created ?? '');
+  return Date.parse(task.created ?? task.launched ?? '');
+}
+
+/**
+ * A run the platform started. A ` - <32 hex>` suffix on `uniqueName` marks a run started by hand;
+ * without a `uniqueName` the launcher decides.
+ */
+export function isAutomaticRun(task: TaskStatus): boolean {
+  return task.uniqueName ? !hasRunSuffix(task) : isAutomaticLauncher(task.launcher);
 }
 
 /**
  * Infers when an aggregation that cannot be scheduled through the API usually
- * runs, from the start times of its recent runs. Runs started by a person are
- * left out when the launcher tells them apart; if that leaves too few runs, all
+ * runs, from the start (`created`) times of its recent runs. Runs started by a
+ * person are left out when they can be told apart; if that leaves too few runs, all
  * runs are used and `includesManual` says so. This is an estimate, never a
  * configured schedule.
  */
@@ -46,13 +60,15 @@ export function inferObserved(runs: readonly TaskStatus[], zone: Zone, options: 
     const start = startOf(run);
     return Number.isFinite(start) && start >= since;
   });
-  const automatic = recent.filter((run) => isAutomaticLauncher(run.launcher));
+  const automatic = recent.filter(isAutomaticRun);
   const useAll = automatic.length < MIN_OBSERVED_SAMPLES && recent.length >= MIN_OBSERVED_SAMPLES;
   const used = useAll ? recent : automatic;
   const base = { samples: used.length, windowDays, includesManual: useAll && automatic.length !== recent.length };
 
   if (used.length < MIN_OBSERVED_SAMPLES) {
-    return { ...base, status: 'insufficient', hours: [] };
+    const seen = recent.length > 0 ? recent : newestRun(runs);
+    const hours = [...new Set(seen.map((run) => hourInZone(startOf(run), zone)))].sort((a, b) => a - b);
+    return { samples: seen.length, windowDays, includesManual: seen.some((run) => !isAutomaticRun(run)), status: 'insufficient', hours };
   }
   const counts = new Array<number>(24).fill(0);
   for (const run of used) {
@@ -63,4 +79,10 @@ export function inferObserved(runs: readonly TaskStatus[], zone: Zone, options: 
     return { ...base, status: 'irregular', hours: [] };
   }
   return { ...base, status: 'regular', hours };
+}
+
+function newestRun(runs: readonly TaskStatus[]): TaskStatus[] {
+  const dated = runs.filter((run) => Number.isFinite(startOf(run)));
+  const newest = dated.reduce<TaskStatus | undefined>((best, run) => (!best || startOf(run) > startOf(best) ? run : best), undefined);
+  return newest ? [newest] : [];
 }
