@@ -36,6 +36,49 @@ export interface Source {
   readonly owner?: Reference | null;
   readonly features?: readonly string[];
   readonly modified?: string;
+  /** References to the source's schemas, e.g. `account` and `group`. */
+  readonly schemas?: readonly Reference[];
+}
+
+export interface SchemaAttribute {
+  readonly name?: string;
+  readonly isEntitlement?: boolean;
+  readonly isGroup?: boolean;
+  /** The group schema this attribute's values point to. */
+  readonly schema?: Reference | null;
+}
+
+export interface SourceSchema {
+  readonly id: string;
+  readonly name: string;
+  readonly nativeObjectType?: string;
+  readonly hierarchyAttribute?: string | null;
+  readonly features?: readonly string[];
+  readonly attributes?: readonly SchemaAttribute[];
+}
+
+export interface SourceDatasetResource {
+  readonly id?: string;
+  readonly name?: string;
+  readonly type?: string;
+}
+
+/** A dataset on a source (experimental API). */
+export interface SourceDataset {
+  /** E.g. `cmdb-servicenow:applications`. */
+  readonly id: string;
+  readonly name?: string;
+  readonly description?: string;
+  readonly aggregationEnabled?: boolean;
+  readonly resources?: readonly SourceDatasetResource[];
+}
+
+/** 200 body of the dataset `aggregate` call. */
+export interface TaskResultDetails {
+  readonly id: string;
+  readonly name?: string;
+  readonly created?: string;
+  readonly completionStatus?: CompletionStatus | null;
 }
 
 export type CompletionStatus = 'SUCCESS' | 'WARNING' | 'ERROR' | 'TERMINATED' | 'TEMPERROR' | 'TEMP_ERROR';
@@ -91,7 +134,7 @@ export interface LoadEntitlementsResult {
   readonly created?: string;
 }
 
-export type AggregationKind = 'account' | 'entitlement';
+export type AggregationKind = 'account' | 'entitlement' | 'dataset';
 
 /** Schedule types the sources `/schedules` API accepts. */
 export type ScheduleType = 'ACCOUNT_AGGREGATION' | 'GROUP_AGGREGATION';

@@ -1,4 +1,4 @@
-import type { TaskStatus } from './models';
+import type { Source, SourceDataset, SourceSchema, TaskStatus } from './models';
 
 /**
  * Task-status items trimmed from a real `GET /task-status/v1` response (no filters). In that payload
@@ -91,4 +91,59 @@ export const REAL_PAYLOAD: readonly TaskStatus[] = [
     '2026-12-01T13:41:09.300Z',
     { launcher: 'rafael.ferreira', completionStatus: null, completed: null, percentComplete: 40 },
   ),
+];
+
+/** The Entra source as `GET /sources` lists it, with its schema references. */
+export const ENTRA_SOURCE: Source = {
+  id: ENTRA_ID,
+  name: 'Microsoft Entra',
+  type: 'Azure Active Directory',
+  connectorName: 'Azure Active Directory',
+  connectionType: 'direct',
+  healthy: true,
+  status: 'SOURCE_STATE_HEALTHY',
+  schemas: [
+    { type: 'CONNECTOR_SCHEMA', id: 'sch-account', name: 'account' },
+    { type: 'CONNECTOR_SCHEMA', id: 'sch-group', name: 'group' },
+    { type: 'CONNECTOR_SCHEMA', id: 'sch-role', name: 'directoryRole' },
+    { type: 'CONNECTOR_SCHEMA', id: 'sch-foundry', name: 'foundry' },
+  ],
+};
+
+/** Its schemas: the account schema points at two group schemas; `foundry` is a dataset resource. */
+export const ENTRA_SCHEMAS: readonly SourceSchema[] = [
+  {
+    id: 'sch-account',
+    name: 'account',
+    nativeObjectType: 'User',
+    attributes: [
+      { name: 'groups', isEntitlement: true, schema: { type: 'CONNECTOR_SCHEMA', id: 'sch-group', name: 'group' } },
+      { name: 'roles', isEntitlement: true, schema: { type: 'CONNECTOR_SCHEMA', id: 'sch-role', name: 'directoryRole' } },
+    ],
+  },
+  { id: 'sch-group', name: 'group', nativeObjectType: 'Group' },
+  { id: 'sch-role', name: 'directoryRole', nativeObjectType: 'DirectoryRole' },
+  { id: 'sch-foundry', name: 'foundry', nativeObjectType: 'Foundry' },
+];
+
+/**
+ * Its datasets: three that ran (matched by id or by resource id), one enabled dataset with no run
+ * in task history and one disabled dataset.
+ */
+export const ENTRA_DATASETS: readonly SourceDataset[] = [
+  {
+    id: 'azure:foundry',
+    name: 'Azure AI Foundry',
+    aggregationEnabled: true,
+    resources: [{ id: 'azure:foundry', name: 'Foundry projects' }],
+  },
+  {
+    id: 'ds-creds',
+    name: 'App credentials',
+    aggregationEnabled: true,
+    resources: [{ id: 'azure:entra-app-credentials', name: 'Credentials' }],
+  },
+  { id: 'microsoft:agent365', name: 'Agent 365', aggregationEnabled: true },
+  { id: 'azure:key-vault', name: 'Key Vault', aggregationEnabled: true },
+  { id: 'azure:storage', name: 'Storage accounts', aggregationEnabled: false },
 ];

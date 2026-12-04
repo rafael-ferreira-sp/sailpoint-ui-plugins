@@ -67,6 +67,31 @@ export const API_ENDPOINTS = {
     scopes: ['idn:entitlement:manage'],
     userLevels: SOURCE_MANAGERS,
   },
+  listSourceSchemas: {
+    service: 'sources',
+    method: 'GET',
+    path: '/{sourceId}/schemas',
+    scopes: ['idn:source-schema:read', 'idn:source-schema:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  // Experimental: a source without datasets may answer 400 or 404, and the
+  // shape may change. Callers treat any failure as "datasets unavailable".
+  listSourceDatasets: {
+    service: 'sources',
+    method: 'GET',
+    path: '/{sourceId}/datasets',
+    experimental: true,
+    scopes: ['idn:sources:read', 'idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
+  startDatasetAggregation: {
+    service: 'sources',
+    method: 'POST',
+    path: '/{sourceId}/datasets/{datasetId}/aggregate',
+    experimental: true,
+    scopes: ['idn:sources:aggregate', 'idn:sources:manage'],
+    userLevels: SOURCE_MANAGERS,
+  },
   listSourceSchedules: {
     service: 'sources',
     method: 'GET',

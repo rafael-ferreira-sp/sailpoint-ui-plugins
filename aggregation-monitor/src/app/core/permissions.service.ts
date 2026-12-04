@@ -40,6 +40,15 @@ export class PermissionsService {
 
   readonly capabilities = computed(() => this.plugin.user()?.capabilities ?? null);
 
+  /**
+   * A Source Sub-Admin who is neither Org Admin nor Source Admin. The source list must be
+   * asked for `for-subadmin=me` for them, or it answers 403.
+   */
+  readonly isSourceSubadminOnly = computed(() => {
+    const caps = this.capabilities();
+    return !!caps?.isSourceSubadmin && !caps.isOrgAdmin && !caps.isSourceAdmin;
+  });
+
   can(key: EndpointKey): boolean {
     return !this.denied().has(key) && hasUserLevel(this.capabilities(), key);
   }

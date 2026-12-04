@@ -13,6 +13,14 @@
       <p class="editor__intro">
         {{ 'schedules.editor.intro' | translate: { kind: 'kind.' + req.kind | translate, name: req.source.name } }}
       </p>
+      @if (req.kind === 'entitlement') {
+        <p class="editor__intro" data-testid="shared-schedule">
+          {{
+            (sharedSchemas() ? 'schedules.editor.sharedSchemas' : 'schedules.editor.shared')
+              | translate: { name: req.source.name, schemas: sharedSchemas() }
+          }}
+        </p>
+      }
 
       @if (step() === 'edit') {
         @if (isCustom()) {
@@ -102,6 +110,7 @@
       <p-button [label]="'common.cancel' | translate" severity="secondary" [text]="true" (onClick)="closed.emit()" />
       <p-button
         data-testid="review-schedule"
+        styleClass="am-btn-gradient"
         [label]="'schedules.editor.review' | translate"
         [disabled]="!canReview() || !canSave()"
         (onClick)="review()"
@@ -116,6 +125,7 @@
       />
       <p-button
         data-testid="confirm-schedule"
+        styleClass="am-btn-gradient"
         [label]="(submitting() ? 'schedules.editor.saving' : 'schedules.editor.confirmButton') | translate"
         [loading]="submitting()"
         (onClick)="confirm()"

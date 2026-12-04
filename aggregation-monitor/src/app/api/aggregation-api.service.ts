@@ -12,15 +12,16 @@ import {
   type OrgConfig,
   type ScheduleType,
   type Source,
+  type SourceDataset,
   type SourceSchedule,
+  type SourceSchema,
+  type TaskResultDetails,
   type TaskStatus,
 } from './models';
 
 export interface StartAggregationOptions {
   /** CSV for delimited-file sources. */
   readonly file?: File;
-  /** Reprocess every account, not only changed ones. Account aggregation only. */
-  readonly disableOptimization?: boolean;
 }
 
 /** The started task, normalized across the two trigger response shapes. */
@@ -32,18 +33,22 @@ export interface StartedAggregation {
 const MAX_PAGE = 250;
 /** Upper bound for fleet-wide listings: 20 pages of 250. */
 const MAX_LISTED_SOURCES = 5000;
+const MAX_LISTED_DATASETS = 1000;
 
 /** Feature-facing calls for aggregations. All requests go through `IscApiService`. */
 @Injectable({ providedIn: 'root' })
 export class AggregationApiService {
   private readonly api = inject(IscApiService);
 
-  /** Every source, paged at the API maximum. Stops at `MAX_LISTED_SOURCES`. */
-  async listAllSources(): Promise<Source[]> {
+  /**
+   * Every source, paged at the API maximum. Stops at `MAX_LISTED_SOURCES`. A Source Sub-Admin
+   * must send `for-subadmin=me` (the sources they administer), or the list answers 403.
+   */
+  async listAllSources(options: { forSubadmin?: boolean } = {}): Promise<Source[]> {
     const all: Source[] = [];
     for (let offset = 0; offset < MAX_LISTED_SOURCES; offset += MAX_PAGE) {
       const response = await this.api.request<Source[], 'listSources'>('listSources', {
-        query: { offset, limit: MAX_PAGE, count: true, sorters: 'name' },
+        query: { offset, limit: MAX_PAGE, count: true, sorters: 'name', 'for-subadmin': options.forSubadmin ? 'me' : undefined },
       });
       const page = response.data ?? [];
       all.push(...page);
@@ -95,6 +100,40 @@ export class AggregationApiService {
     return newestFirst(tasks);
   }
 
+  /** Every schema of a source: the account schema, group (entitlement) schemas and any others. */
+  async listSourceSchemas(sourceId: string): Promise<SourceSchema[]> {
+    const response = await this.api.request<SourceSchema[], 'listSourceSchemas'>('listSourceSchemas', { params: { sourceId } });
+    return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /**
+   * Datasets of a source (experimental), paged at 250. A source without datasets answers `[]`.
+   * Every failure is thrown, so the caller can show the datasets as unavailable.
+   */
+  async listSourceDatasets(sourceId: string): Promise<SourceDataset[]> {
+    const all: SourceDataset[] = [];
+    for (let offset = 0; offset < MAX_LISTED_DATASETS; offset += MAX_PAGE) {
+      const response = await this.api.request<SourceDataset[], 'listSourceDatasets'>('listSourceDatasets', {
+        params: { sourceId },
+        query: { offset, limit: MAX_PAGE },
+      });
+      const page = Array.isArray(response.data) ? response.data : [];
+      all.push(...page);
+      if (page.length < MAX_PAGE) {
+        break;
+      }
+    }
+    return all;
+  }
+
+  /** Starts one dataset's aggregation (experimental). The body is empty: no connector `config`. */
+  async startDatasetAggregation(sourceId: string, datasetId: string): Promise<StartedAggregation> {
+    const response = await this.api.request<TaskResultDetails, 'startDatasetAggregation'>('startDatasetAggregation', {
+      params: { sourceId, datasetId },
+    });
+    return { taskId: response.data?.id ?? '', kind: 'dataset' };
+  }
+
   /** Configured account and entitlement schedules of a source. A source with none answers `[]` or 404. */
   async listSourceSchedules(sourceId: string): Promise<SourceSchedule[]> {
     try {
@@ -135,15 +174,15 @@ export class AggregationApiService {
   async startAccountAggregation(sourceId: string, options: StartAggregationOptions = {}): Promise<StartedAggregation> {
     const response = await this.api.request<LoadAccountsResult, 'startAccountAggregation'>('startAccountAggregation', {
       params: { id: sourceId },
-      body: multipartOrEmpty(options.file, options.disableOptimization ? { disableOptimization: 'true' } : {}),
+      body: multipartOrEmpty(options.file),
     });
     return { taskId: response.data.task.id, kind: 'account' };
   }
 
-  async startEntitlementAggregation(sourceId: string, options: Pick<StartAggregationOptions, 'file'> = {}): Promise<StartedAggregation> {
+  async startEntitlementAggregation(sourceId: string, options: StartAggregationOptions = {}): Promise<StartedAggregation> {
     const response = await this.api.request<LoadEntitlementsResult, 'startEntitlementAggregation'>('startEntitlementAggregation', {
       params: { sourceId },
-      body: multipartOrEmpty(options.file, {}),
+      body: multipartOrEmpty(options.file),
     });
     return { taskId: response.data.id, kind: 'entitlement' };
   }
@@ -151,18 +190,13 @@ export class AggregationApiService {
 
 /**
  * Direct-connection sources take no body at all; a Content-Type without a body
- * is rejected. File sources and the optimization flag need multipart.
+ * is rejected. File sources need multipart with the CSV.
  */
-function multipartOrEmpty(file: File | undefined, fields: Readonly<Record<string, string>>): FormData | undefined {
-  if (!file && Object.keys(fields).length === 0) {
+function multipartOrEmpty(file: File | undefined): FormData | undefined {
+  if (!file) {
     return undefined;
   }
   const form = new FormData();
-  if (file) {
-    form.append('file', file, file.name);
-  }
-  for (const [name, value] of Object.entries(fields)) {
-    form.append(name, value);
-  }
+  form.append('file', file, file.name);
   return form;
 }

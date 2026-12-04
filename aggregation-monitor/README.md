@@ -1,72 +1,112 @@
 # Aggregation Monitor
 
-A full-page UI plugin for SailPoint Identity Security Cloud (ISC), scaffolded with the Sail CLI (`sail ui-plugins init`, Angular starter). It has one view, **Scheduled aggregations**: when aggregations run across the tenant, with the last result of each. It opens straight on that view; any other route redirects to `/schedules`, and there is no navigation menu because there is nothing else to navigate to.
+A full-page UI plugin for SailPoint Identity Security Cloud (ISC), scaffolded with the Sail CLI (`sail ui-plugins init`, Angular starter). It has one view: every source with its schemas and datasets, how each is aggregated (scheduled, unscheduled, automatic or disabled), the last run and its result, and the typical run time. It opens straight on that view (`/monitor`); any other route redirects there.
 
 From that view you can:
 
-- See every source's account and entitlement aggregation schedule, and the observed run pattern of resource aggregations, with a 24-hour view of the load on the tenant.
-- Create or change an account or entitlement schedule (presets only), after a confirmation step.
-- Start an account or entitlement aggregation, after a confirmation pop-up.
+- See every source, its health, its account schema, one row per entitlement (group) schema and one row per dataset.
+- Create or change the account or entitlement schedule of a source (presets only), after a confirmation step.
+- Run an account, entitlement or dataset aggregation, after a confirmation pop-up.
 
-The scaffold's build setup, manifest, SDK wiring (`SailpointPluginService`, `provideSailPoint()`), SPDS PrimeNG theme and ngx-translate setup are unchanged. See [`SAILPOINT_PLUGIN_GUIDE_ANGULAR.md`](./SAILPOINT_PLUGIN_GUIDE_ANGULAR.md) for the SDK, manifest, local development and deployment reference.
+There is no cancel and no delete anywhere: no task cancellation, no schedule delete, no dataset create, edit or delete-objects. The scaffold's build setup, manifest, SDK wiring (`SailpointPluginService`, `provideSailPoint()`), SPDS PrimeNG theme and ngx-translate setup are unchanged. See [`SAILPOINT_PLUGIN_GUIDE_ANGULAR.md`](./SAILPOINT_PLUGIN_GUIDE_ANGULAR.md) for the SDK, manifest, local development and deployment reference.
 
-Earlier versions also had a Sources grid, a source page, a running-aggregations board, a live task monitor and an Aggregation Tasks list. They were removed; the git history has them.
+Earlier versions had a Scheduled aggregations view built from task history, and before that a Sources grid, a source page, a running-aggregations board, a live task monitor and an Aggregation Tasks list. They were replaced; the git history has them.
 
-Every start opens a confirmation pop-up:
+## The monitor view
 
-- **Aggregate accounts / entitlements:** explains that removed accounts or entitlements are deleted from ISC. It warns if an aggregation of that kind is already running on the source.
-- **Re-aggregate all accounts (unoptimized):** the destructive option. You must type the source name exactly to enable the button.
-- **Delimited-file sources:** you must choose a CSV before starting. (File sources are not listed on the tab, so this applies only if they are added later.)
+### Rows
 
-## Scheduled aggregations
+Rows come from the inventory, not from task history, so an object that never ran still has a row. The table is grouped by source; the group header shows the source name, its connector and a health badge. Under it:
 
-The **Scheduled aggregations** view (`/schedules`) shows when aggregations run across the fleet.
+| Row              | One per                                   | Built from                                                                                                                         |
+| ---------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**     | source with an account schema             | `GET /sources/v1/{id}/schemas`. The caption names the account schema.                                                              |
+| **Entitlements** | group schema                              | The schemas the account schema's attributes point to (`attributes[].schema`), or a schema named `group` when none are referenced.   |
+| **Dataset**      | dataset                                   | `GET /sources/v1/{id}/datasets` (experimental). Shows the dataset name, its id and its resources as chips.                         |
 
-**Table.** One row per source and aggregation type: source name, source health, aggregation type, mode flag, schedule or frequency, and last aggregation (status, time, number of aggregated objects, `-` when a run reports no count). File sources are skipped. Filter by name, type, health, or by clicking an hour in the chart.
+File sources and `NO_AGGREGATION` sources are not listed. Until a source's schemas load, the schema references in the source list stand in.
 
-| Mode flag     | Applies to                            | Where the schedule comes from                                                                                       |
-| ------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Scheduled** | Account and entitlement aggregation   | The source's configured schedule (`GET /sources/v1/{id}/schedules`). Can be edited here.                            |
-| **Unscheduled** | Account and entitlement aggregation | The source has no schedule. A schedule can be created here. It is never shown as Observed.                          |
-| **Observed**  | Dataset/resource aggregation, application discovery | Inferred from the `created` times of recent runs (last 30 days, from `task-status`). These types cannot be scheduled through the API, so there is nothing to edit or start. |
+**Entitlement schemas share one schedule and one run.** The API has no per-schema entitlement aggregation: `load-entitlements` aggregates every group schema of the source, and there is one `GROUP_AGGREGATION` schedule per source. So every entitlement row of a source shows the same schedule and the same last run (the newest `Cloud Group Aggregation` task with `target.id` = the source). The caption says so. **Run** on any of them opens a confirmation that says it aggregates all entitlement schemas of that source and names them. **Schedule** on any of them edits the shared source schedule, and the editor says so. The chart counts the shared schedule once.
 
-**Resource aggregations** get one row per source and resource type. The resource type is the run's `uniqueName` without the ` - <32 hex>` suffix of a manual run, e.g. `Resource Aggregation - (microsoft:agent365)`, shown as "Resource (microsoft:agent365)". The row shows the newest run of that type by `created`: `attributes.total` (a string in the payload, parsed) as the object count, `created` as the time, and `completionStatus` as the status (`null` reads Running). The source is `target.id`, matched to `GET /sources/v1`, then `target.name`; a run whose source is not in that list still gets a row, built from its `target`. "Cloud Account Aggregation" and "Cloud Group Aggregation" runs are never observed rows.
+### Columns
 
-An observed schedule is an estimate ("Typically around 04:00, 16:00", with the run count in a tooltip). A ` - <32 hex>` suffix on `uniqueName` marks a run started by hand, and those are left out when enough other runs remain. Scattered runs read "Irregular" and are not drawn. Fewer than three runs read "Seen at 07:00, too few runs to tell a pattern" and are drawn at the hours they ran, so a single run is a point on the chart at its `created` hour.
+| Column            | Content                                                                                                                                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema / dataset  | Icon, label and caption.                                                                                                                                                                                                                      |
+| Source health     | On the group header: Healthy, Unhealthy or Not checked, from the list-level `healthy` and `status` fields of `GET /sources/v1` only. No per-source health call.                                                                               |
+| Mode              | **Scheduled** or **Unscheduled** for accounts and entitlements (from `GET /sources/v1/{id}/schedules`). **Auto** for a dataset with `aggregationEnabled: true`, otherwise **Disabled**.                                                        |
+| Schedule          | Friendly cron text ("Daily at 06:00", "Weekly on Monday at 06:00") and the zone it runs in; **Custom schedule** for a cron that matches no preset, with the raw expression only in a tooltip. Auto datasets show the observed pattern instead. |
+| Last run          | Status badge (Success, Warning, Error, Running) and time, or **No run found (90 days)** when task history holds no run for it.                                                                                                                  |
+| Results           | Objects aggregated (`attributes.total`, a string in real payloads), added and changed, and an error badge for `actual_errored`. `-` when a count is missing.                                                                                  |
+| Typical time      | Median of the last up to 10 Success or Warning runs in the last 30 days. Fewer than 3 runs show the run count, e.g. "47 s (runs: 1)". A tooltip shows the range.                                                                               |
+| Actions           | **Run** (accounts, entitlements, datasets) and **Schedule** / **Edit schedule** (accounts and entitlements only), each behind a confirmation pop-up.                                                                                           |
 
-**24-hour chart.** Plain CSS, no chart library. One column per hour of the day in the selected display time zone, stacked in two colors: configured (manually scheduled) and observed. A schedule counts once per hour it touches, however often it fires within it. Weekly and monthly schedules count in their hour too; tick "Count only schedules that run every day" to leave them out.
+Above the table: four summary cards (sources, unhealthy sources, unscheduled rows, rows with no run found; each card filters the table), a 24-hour chart, and a sticky filter bar with search, type, mode, health and last-result filters, a clear button and the row count ("12 of 40 rows"). The table header is sticky too, and the table pages at 50 rows.
 
-**Time zones.** Pick Tenant, Local or UTC. A cron has no time zone of its own; it runs in the zone of the source's execution environment, and the chart converts it to the display zone:
+### Datasets
+
+- **Matching runs.** Dataset runs are `Resource Aggregation` tasks. Their `uniqueName` holds a token in parentheses, e.g. `Resource Aggregation - (azure:foundry)`; a run matches the dataset whose `id` or one of whose `resources[].id` equals that token (case-insensitive). A run started from this plugin is also matched by the task id that `…/aggregate` returned. Runs whose token matches no listed dataset get a row of their own, marked "Seen in task history, not in the source's dataset list".
+- **Never ran.** A dataset with no matching task in the 90 days that task-status keeps shows **No run found (90 days)**.
+- **Observed pattern.** Auto datasets cannot be scheduled through the API. The Schedule column shows when they typically run ("Typically around 04:00, 16:00", "Irregular", or "Seen at 07:00, too few runs to tell a pattern"), inferred from the last 30 days.
+- **Run.** Sends an empty body (no editor). Run is also offered on a **Disabled** dataset: its confirmation shows a warning that the dataset is disabled, and if the server rejects it the dialog shows the server's message with its HTTP status.
+- **Datasets unavailable.** The dataset endpoints are experimental (`X-SailPoint-Experimental: true`). If the list fails for a source, for any reason, that source gets a **Datasets unavailable** row and a banner appears; the source's accounts and entitlements rows and its other data keep working, and the dataset runs seen in history are still listed. A failure here never hides an endpoint for the session.
+
+### 24-hour chart
+
+Plain CSS, no chart library. One column per hour of the day in the display time zone, stacked in two colors: **Scheduled** (account and entitlement schedules) and **Auto (observed from runs)** (Auto datasets). Disabled datasets are left out. A schedule counts once per hour it touches. Tick "Count only schedules that run every day" to leave weekly and monthly schedules out. Click a column to filter the table to that hour.
+
+### Time zones
+
+Pick Tenant, Local or UTC. A cron runs in the zone of the source's execution environment, and the view converts it to the display zone:
 
 - SaaS sources run in the org time zone (`GET /org-config/v1`, follows daylight saving).
 - VA-connected sources (`source.cluster` set) run in the VA cluster's fixed `gmtOffset` (`GET /managed-clusters/v1`, no daylight saving).
 
-Both calls are Org Admin only. If a user lacks the level, or the call returns `403`, a warning banner explains it, schedules are shown as configured without conversion, and the Tenant option shows the local zone.
+Both calls are Org Admin only. If a user lacks the level, or the call returns `403`, a banner explains it, schedules are shown as configured without conversion, and the Tenant option shows the local zone.
 
-**Schedule editor.** Presets only: **Daily** (time of day), **Weekly** (day of week and time), **Monthly** (day 1-28 and time). There is no raw cron input and no delete. Cron is shown as friendly text ("Weekly on Monday at 06:00") everywhere. A cron that matches no preset, for example several runs a day, reads **Custom schedule**, with the raw expression in a tooltip; saving a preset overwrites it. The editor `PATCH`es an existing schedule (JSON Patch replace of `/cronExpression`) and `POST`s a new one when the source has none. Weekly crons are written with Quartz day numbers (`1` = Sunday).
+### Schedule editor
 
-**Confirmation.** Every change goes through a confirmation pop-up: the editor has a review step that shows the old and new schedule before anything is sent, and **Start** opens a confirmation dialog. After a start, the page stays where it is and shows a message; use **Refresh** to see the new run. **Start** is offered for account and entitlement rows only. There is no task cancellation anywhere in the plugin.
+Presets only: **Daily** (time of day), **Weekly** (day of week and time), **Monthly** (day 1-28 and time). No raw cron input and no delete. The editor has a review step that shows the old and new schedule before anything is sent. It `PATCH`es an existing schedule (JSON Patch replace of `/cronExpression`) and `POST`s a new one. Weekly crons use Quartz day numbers (`1` = Sunday). Schedules exist only for accounts (`ACCOUNT_AGGREGATION`) and entitlements (`GROUP_AGGREGATION`).
 
-**Loading.** Sources are listed first, then a pool of 4 requests loads schedules (one call per source), the org time zone, the cluster offsets and one scan of recent `task-status` (up to 8 pages of 250, back to 30 days). The scan sends only paging and `sorters=-created`, never a `type` filter. The API does not return tasks in `created` order, so they are sorted client-side, and paging stops only once a whole page is older than the window. Every task is classified by `taskDefinitionSummary.parentName`. It yields the observed dataset/resource and discovery runs and the last account and entitlement run of each source. A source the scan has no run for (nothing within its window) is not dropped: a second phase asks `task-status` for that source's recent tasks with a `sourceId` filter, 20 sources per request, one page, and classifies the result the same way. The table renders as results arrive and a progress bar shows how many requests are done. Results are cached in memory for 5 minutes; **Refresh** bypasses the cache. A `429` is retried by the HTTP client, honouring `Retry-After`.
+### Run confirmations
 
-**Tuning knobs for unverified values** (see [Not yet verified](#not-yet-verified-against-a-tenant)): `PARENT_NAME_MAPPINGS` (parent name to aggregation kind, each entry flagged `verified`) and the fallback tables in [`src/app/shared/task-kind.ts`](src/app/shared/task-kind.ts), and `AUTOMATIC_LAUNCHER_PATTERN` in [`src/app/features/schedules/aggregation-types.ts`](src/app/features/schedules/aggregation-types.ts).
+- **Accounts / entitlements:** explains that removed accounts or entitlements are deleted from ISC, and warns if an aggregation of that kind is already running on the source. The entitlement dialog names every group schema it covers.
+- **Datasets:** names the dataset, warns when it is disabled, sends no body.
+- **Delimited-file sources:** you must choose a CSV first (file sources are not listed, so this applies only if they are added later).
+
+After a run starts, the page stays where it is and shows a message; use **Refresh** to see the new run.
+
+### Loading and rate limiting
+
+Progressive: the source list comes first, then a pool of 4 workers loads, per source in name order, its schedules, schemas and datasets, plus the org time zone, the cluster offsets and one scan of recent `task-status` (up to 8 pages of 250, back 30 days; paging and `sorters=-created` only, never a `type` filter). Rows appear as soon as the sources arrive and fill in as each part lands (skeletons mark what is still loading), and a progress bar counts the requests. Sources the scan has no account run for, no entitlement run despite group schemas or a group schedule, or no dataset run despite datasets, get a second `task-status` lookup by `sourceId` (20 sources per request, one page). Task-status keeps 90 days and cannot be filtered by `created`.
+
+`IscHttpClient` has a client-side sliding-window limiter of **80 request starts per 10 s** (the gateway allows 100 per 10 s per client and API version), applied before every attempt including retries. A `429` is still retried, honouring `Retry-After`. Results are cached in memory for 5 minutes; **Refresh** bypasses the cache. Sources whose dataset list came back empty are remembered for the session and not asked again.
 
 ### Who sees what
 
-The plugin is not limited to org admins. It reads the signed-in user's capabilities from the SDK context and hides what would fail:
+The plugin reads the signed-in user's capabilities from the SDK context and hides what would fail:
 
-| User level                                      | Sees the view   | Edits schedules, starts aggregations | Time zone and VA offsets |
-| ----------------------------------------------- | --------------- | ------------------------------------ | ------------------------ |
-| Org Admin                                       | yes             | yes                                  | yes                      |
-| Source Admin, Source Sub-Admin                  | yes             | yes                                  | no (fallback + banner)   |
-| Role Sub-Admin                                  | yes (read only) | no                                   | no (fallback + banner)   |
-| Help Desk, Cert Admin, Report Admin, Role Admin | no-access notice | no                                  | no                       |
+| User level                                      | Sees the view    | Runs aggregations, edits schedules | Time zone and VA offsets |
+| ----------------------------------------------- | ---------------- | ---------------------------------- | ------------------------ |
+| Org Admin                                       | yes              | yes                                | yes                      |
+| Source Admin                                    | yes              | yes                                | no (fallback + banner)   |
+| Source Sub-Admin                                | their sources    | yes                                | no (fallback + banner)   |
+| Role Sub-Admin                                  | yes (read only)  | no                                 | no (fallback + banner)   |
+| Help Desk, Cert Admin, Report Admin, Role Admin | no-access notice | no                                 | no                       |
 
-These defaults come from each endpoint's `userLevels` in [`src/app/api/endpoints.ts`](src/app/api/endpoints.ts). The server is still authoritative. Sub-admins are scoped to some sources, so a `403` hides the related action for the rest of the session (`PermissionsService.recordDenied`). The plugin token can only narrow the user's own access, never widen it.
+A Source Sub-Admin who is not also an Org Admin or Source Admin gets `for-subadmin=me` on `GET /sources/v1`, as the API requires for that level. These defaults come from each endpoint's `userLevels` in [`src/app/api/endpoints.ts`](src/app/api/endpoints.ts). The server is still authoritative: a `403` hides the related action for the rest of the session (`PermissionsService.recordDenied`), except on the experimental dataset endpoints, whose failures stay scoped to the source.
 
 ## API scopes
 
-The manifest keeps the scaffold's `sp:scopes:all` on purpose. The plugin token only narrows the signed-in user's own access, so this never grants more than the user has. The minimum scopes the plugin needs, should the manifest be narrowed later, are `idn:sources:read`, `idn:sources:manage`, `idn:entitlement:manage` and `idn:task-management:read`, plus `idn:org-configs:read` and `idn:remote-client:read` for the time zones (both Org Admin only). Removing the other views did not make any scope unnecessary: every remaining endpoint still needs one of them. (The removed `GET /sources/v1/{id}`, `GET /task-status/v1/{id}` and `GET /account-aggregations/v1/{id}/status` calls needed no scope the remaining endpoints don't.) The registry spec checks that every endpoint is covered by this list and that the manifest grants it, directly or through `sp:scopes:all`.
+The manifest keeps the scaffold's `sp:scopes:all` on purpose. The plugin token only narrows the signed-in user's own access, so this never grants more than the user has. Should the manifest be narrowed later, the minimum scopes are:
+
+- `idn:sources:read`, `idn:sources:manage` (sources, schedules, datasets list, account aggregation; `manage` also covers dataset aggregation);
+- `idn:entitlement:manage` (entitlement aggregation);
+- **new:** `idn:source-schema:read` (`GET …/schemas`) and `idn:sources:aggregate` (`POST …/datasets/{datasetId}/aggregate`);
+- `idn:task-management:read` (task status);
+- `idn:org-configs:read` and `idn:remote-client:read` for the time zones (both Org Admin only).
+
+The registry spec checks that every endpoint is covered by this list and that the manifest grants it, directly or through `sp:scopes:all`.
 
 ## Prerequisites
 
@@ -123,9 +163,10 @@ src/app/
     api-versions.ts            Service -> API version config (the one place to change versions)
     endpoints.ts               Endpoint registry: every call the plugin makes, by key
     endpoint-resolver.ts       Key + params -> versioned URL
-    isc-http-client.ts         fetch wrapper: token, retries, rate limits, errors, deprecation
+    isc-http-client.ts         fetch wrapper: token, rate limiter, retries, errors, deprecation
+    rate-limiter.ts            Sliding-window limiter (80 starts per 10 s)
     isc-api.service.ts         Angular binding of the client to the SDK token and tenant URL
-    aggregation-api.service.ts Feature-facing calls (sources, schedules, triggers, task status)
+    aggregation-api.service.ts Feature-facing calls (sources, schemas, datasets, schedules, triggers, task status)
     filters.ts                 Safe ISC filter expression builders
     models.ts                  Response types
   core/
@@ -133,11 +174,11 @@ src/app/
     permissions.service.ts       Capability + 403 based gating
     concurrency.ts               Bounded-concurrency job runner
     ttl-cache.ts                 In-memory TTL cache with shared in-flight loads
-  shared/                      Start confirmation dialog, display helpers, task classification
+  shared/                      Run confirmation dialog, display helpers, task classification
     cron.ts                    Quartz cron parser, presets, friendly formatter, hour bucketing
     time-zone.ts               Zone offsets, display zone resolution, conversion
   features/
-    schedules/                 Scheduled aggregations: loader, rows, chart, schedule editor, observed inference
+    monitor/                   The view: progressive loader, rows, typical time, chart, schedule editor, observed inference
 ```
 
 ## API versions and the endpoint registry
@@ -212,39 +253,41 @@ When a response carries `X-Deprecated: true`, the client logs a warning once per
 
 ## Testing
 
-`npm test` runs about 200 unit tests:
+`npm test` runs about 250 unit tests:
 
-- the version registry and resolver, including type-level param checks;
-- the fetch wrapper's retry, header and error behaviour;
-- filters and permissions;
-- the cron parser, presets and formatter, time zone conversion, hour bucketing and observed-schedule inference;
-- the schedule loader (bounded concurrency, TTL cache, `403` fallbacks), the schedule editor (`PATCH` vs `POST`, confirmation step) and the tab itself;
-- the start confirmation dialog rules, the routes (the default and every old route open `/schedules`) and the app shell banners.
+- the version registry and resolver, including type-level param checks and the experimental flag;
+- the fetch wrapper's retry, header, error and rate-limit behaviour, and the limiter itself;
+- filters and permissions, including the Source Sub-Admin flag;
+- the cron parser, presets and formatter, time zone conversion, hour bucketing, observed-schedule inference and typical time;
+- the rows, with fixtures for datasets with no runs, string totals, the shared entitlement schedule across schema rows, datasets unavailable and dataset matching by id, resource id and started task id;
+- the loader (progressive loading, bounded concurrency, TTL cache, `403` fallbacks, `for-subadmin=me`, datasets unavailable scoped to one source);
+- the schedule editor (`PATCH` vs `POST`, confirmation step, shared-schedule text), the run dialog (dataset run with an empty body, disabled warning, server error, schema names), the view itself, the routes and the app shell banners.
 
 Tests use stubbed SDK context and API services. Nothing calls a tenant.
 
+## Test checklist for a sandbox (S1-S8)
+
+Rafael, please check these in a sandbox tenant before relying on the dataset and sub-admin parts. Each one names what the plugin assumes today.
+
+- [ ] **S1. Dataset list.** What `GET /sources/v1/{id}/datasets` returns for the AWS source and for a source without datasets. *Assumed:* `200` with an array, `[]` for none. Any error shows **Datasets unavailable** for that source; if a source without datasets answers `400`/`404`, every such source will show that row, and the API layer should then read those as "no datasets".
+- [ ] **S2. Dataset run matching.** Whether the token in a Resource Aggregation `uniqueName` equals `dataset.id` or a `resources[].id`, and whether one dataset run creates one task or one per resource. *Assumed:* either id matches; one task per run.
+- [ ] **S3. `sourceId` filter.** Whether `task-status` with `sourceId eq "…"` finds Resource Aggregation tasks. *Assumed:* yes (used by the second-phase lookup).
+- [ ] **S4. Started task id.** Whether the task `id` returned by `POST …/datasets/{datasetId}/aggregate` appears in task-status, and under which `parentName`. *Assumed:* it appears as `Resource Aggregation`; the plugin matches the row by that id after a Run.
+- [ ] **S5. Disabled dataset.** What `…/aggregate` returns when `aggregationEnabled` is false. *Assumed:* an error the dialog shows verbatim with its HTTP status.
+- [ ] **S6. Schemas.** Whether `GET …/schemas` returns dataset resource schemas, and what `include-types=group` filters out. *Assumed:* resource schemas may appear; only the account schema and the group schemas it references become rows.
+- [ ] **S7. Source Sub-Admin.** Whether a Source Sub-Admin gets a `403` from `GET /sources/v1` without `for-subadmin=me`. *Implemented:* the plugin sends `for-subadmin=me` for a Source Sub-Admin who is not also an admin.
+- [ ] **S8. Entitlement aggregation.** Whether `load-entitlements` works for a Source Admin.
+
+Also worth a glance: the gradient buttons and badges inside the App Shell theme, and the row grouping with many sources.
+
 ## Not yet verified against a tenant
 
-These parts are built from the API specification and still need checking in a real tenant:
-
-- That the per-service `v1` paths are served for every endpoint.
-- Who may call `load-entitlements`: the spec's user levels and description disagree.
+- That the per-service `v1` paths are served for every endpoint, including `schemas`, `datasets` and `aggregate`.
 - That direct sources accept a body-less trigger, and file sources a multipart CSV.
-- The `disableOptimization` flag.
-- `X-Deprecated` responses.
-- The token's effective scopes.
-- Theme, routing and handshake inside the App Shell.
+- The cron shape `POST`/`PATCH …/schedules` accept (`0 30 7 ? * 2`), and what an unscheduled source answers on `GET …/schedules` (`200 []` assumed; `404` is treated the same).
+- That `GET /managed-clusters/v1` returns `configuration.gmtOffset` for every cluster a source references.
+- `X-Deprecated` responses and the token's effective scopes.
+- Manual versus scheduled resource runs: a ` - <32 hex>` suffix on `uniqueName` is read as manual; `AUTOMATIC_LAUNCHER_PATTERN` in [`src/app/features/monitor/aggregation-types.ts`](src/app/features/monitor/aggregation-types.ts) is only used for tasks without a `uniqueName`.
+- The task scan reads at most 2000 tasks (it cannot filter on `created`); the `sourceId` lookup recovers runs it misses.
 
-### Scheduled aggregations view
-
-Built from the API specification, with these still to be checked in a tenant:
-
-- **Verified against a real `GET /task-status/v1` payload:** the top-level `parentName` is `null`; `taskDefinitionSummary.parentName` and `taskDefinitionSummary.uniqueName` are `Cloud Account Aggregation`, `Cloud Group Aggregation` or `Resource Aggregation`; `type` is `QUARTZ` on all of them; the list is not in `created` order; resource runs have `launched: null`, `executor: null`, `returns: []`, string `attributes` (`total`, `actual_added`, `actual_changed`, `actual_skipped`, `actual_errored`, `actual_deleted`, `optimized`) and `target` = the source (`type: APPLICATION`); a ` - <32 hex>` suffix on `uniqueName` marks a manual run; account and entitlement runs report `attributes.total` as a string and target the source.
-- **Parent names still unverified:** `Application Discovery` (discovery) and `Dataset Aggregation` (dataset) in `PARENT_NAME_MAPPINGS` are best guesses; until checked, discovery rows may be missing. Tasks are matched exactly, case-insensitively, on `taskDefinitionSummary.parentName`, then `taskDefinitionSummary.uniqueName`, then `uniqueName` before its first ` - `. A task none of these match is ignored. Only a task with no parentName at all falls back to `type` tokens and name keywords.
-- **Task-status is never filtered by `type`.** The documented filters are not relied on. The trigger dialog's "already running" check keeps only a `completionStatus isnull` (and `sourceId`) filter and classifies client-side, so it reads at most one page of 250 tasks. The Schedules scan cannot filter on `created`, so it reads at most 2000 tasks; a tenant with very many other tasks in 30 days can push runs out of it (the `sourceId` lookup recovers account and entitlement last runs, not observed rows).
-- **Manual versus scheduled runs:** the ` - <32 hex>` suffix is read as manual. Whether every scheduled resource run lacks it is not confirmed; `launcher` (a user or `cloudadmin`) does not tell them apart, so `AUTOMATIC_LAUNCHER_PATTERN` is only used for tasks without a `uniqueName`.
-- **Discovery runs:** their parent name, counts and `target` have not been seen. The count column shows `-` when a run reports none.
-- **Cron shape:** whether `POST`/`PATCH .../schedules` accept the 6-field expressions with numeric weekdays this plugin writes (`0 30 7 ? * 2`), and what an unscheduled source answers on `GET .../schedules` (`200 []` is assumed; `404` is treated the same).
-- **`gmtOffset`:** that `GET /managed-clusters/v1` returns `configuration.gmtOffset` for every cluster a source references. Without it, that source's cron hours are plotted unshifted.
-- **Org Admin only time zone calls:** the `403` fallback and banner as a Source Admin.
-- **Entitlement rows:** there is no flag for "supports entitlement aggregation", so an entitlement row is listed only when the source has an entitlement schedule or a recent entitlement run. Tick "Include sources with no entitlement runs" to create a first schedule.
+**Verified against a real `GET /task-status/v1` payload:** `taskDefinitionSummary.parentName` is `Cloud Account Aggregation`, `Cloud Group Aggregation` or `Resource Aggregation`; the top-level `parentName` is `null`; `type` is `QUARTZ`; the list is not in `created` order; resource runs have `launched: null` and string `attributes` (`total`, `actual_added`, `actual_changed`, `actual_skipped`, `actual_errored`, `actual_deleted`, `optimized`); `target` is the source.

@@ -45,6 +45,27 @@ describe('PermissionsService', () => {
     expect(permissions.can('startAccountAggregation')).toBe(false);
   });
 
+  it('lets source managers read schemas and datasets and run dataset aggregations', () => {
+    for (const capabilities of [{ isOrgAdmin: true }, { isSourceAdmin: true }, { isSourceSubadmin: true }]) {
+      const permissions = forUser(capabilities);
+      expect(permissions.can('listSourceSchemas')).toBe(true);
+      expect(permissions.can('listSourceDatasets')).toBe(true);
+      expect(permissions.can('startDatasetAggregation')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(forUser({ isRoleSubadmin: true }).can('listSourceDatasets')).toBe(false);
+  });
+
+  it('flags a Source Sub-Admin who is not also an admin', () => {
+    expect(forUser({ isSourceSubadmin: true }).isSourceSubadminOnly()).toBe(true);
+    TestBed.resetTestingModule();
+    expect(forUser({ isSourceSubadmin: true, isSourceAdmin: true }).isSourceSubadminOnly()).toBe(false);
+    TestBed.resetTestingModule();
+    expect(forUser({ isSourceSubadmin: true, isOrgAdmin: true }).isSourceSubadminOnly()).toBe(false);
+    TestBed.resetTestingModule();
+    expect(forUser({ isOrgAdmin: true }).isSourceSubadminOnly()).toBe(false);
+  });
+
   it('allows nothing without a handshake context', () => {
     const permissions = forUser(null);
     expect(permissions.can('listSources')).toBe(false);
