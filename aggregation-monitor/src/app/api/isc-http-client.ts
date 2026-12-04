@@ -1,6 +1,7 @@
 import { DEFAULT_REGISTRY, resolveWithRegistry, type QueryParams, type RegistryConfig } from './endpoint-resolver';
 import type { EndpointKey, EndpointParams } from './endpoints';
 import { IscApiError } from './isc-api-error';
+import { RateLimiter } from './rate-limiter';
 
 export interface TokenSource {
   getToken(forceRefresh?: boolean): Promise<string>;
@@ -19,7 +20,12 @@ export interface IscHttpClientOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Called once per endpoint when a response carries `X-Deprecated: true`. */
   readonly onDeprecated?: (endpoint: string, url: string) => void;
+  /** Client-side limit on request starts, retries included. Defaults to `DEFAULT_RATE_LIMIT`; `null` turns it off. */
+  readonly rateLimit?: { readonly requests: number; readonly windowMs: number } | null;
 }
+
+/** Below the gateway's 100 requests per 10 s, leaving headroom for other traffic on the same client. */
+export const DEFAULT_RATE_LIMIT = { requests: 80, windowMs: 10_000 } as const;
 
 type ParamNames<K extends EndpointKey> = keyof EndpointParams<K>;
 
@@ -72,11 +78,14 @@ export class IscHttpClient {
   private readonly maxRateLimitRetries: number;
   private readonly maxTransientRetries: number;
   private readonly reportedDeprecations = new Set<string>();
+  private readonly limiter: RateLimiter | null;
 
   constructor(private readonly options: IscHttpClientOptions) {
     this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
     this.registry = options.registry ?? DEFAULT_REGISTRY;
     this.sleep = options.sleep ?? defaultSleep;
+    const limit = options.rateLimit === undefined ? DEFAULT_RATE_LIMIT : options.rateLimit;
+    this.limiter = limit ? new RateLimiter({ ...limit, sleep: this.sleep }) : null;
     this.maxRateLimitRetries = options.maxRateLimitRetries ?? 3;
     this.maxTransientRetries = options.maxTransientRetries ?? 2;
   }
@@ -104,6 +113,7 @@ export class IscHttpClient {
 
     for (;;) {
       headers.set('Authorization', `Bearer ${await this.options.tokens.getToken(refreshedToken)}`);
+      await this.limiter?.acquire();
       let response: Response;
       try {
         response = await this.fetchImpl(url, { method: definition.method, headers, body, signal: options.signal });

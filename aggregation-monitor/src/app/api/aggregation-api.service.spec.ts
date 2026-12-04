@@ -24,6 +24,14 @@ describe('AggregationApiService', () => {
     ]);
   });
 
+  it('asks a Source Sub-Admin for the sources they administer', async () => {
+    request.mockResolvedValue({ data: [], totalCount: 0 });
+    await service.listAllSources({ forSubadmin: true });
+    expect(request.mock.calls[0][1].query).toEqual({ offset: 0, limit: 250, count: true, sorters: 'name', 'for-subadmin': 'me' });
+    await service.listAllSources({ forSubadmin: false });
+    expect(request.mock.calls[1][1].query['for-subadmin']).toBeUndefined();
+  });
+
   it('queries running tasks with completionStatus isnull and no type filter, then classifies', async () => {
     request.mockResolvedValue({
       data: [
@@ -44,14 +52,14 @@ describe('AggregationApiService', () => {
     expect(request).toHaveBeenCalledWith('startAccountAggregation', { params: { id: 's1' }, body: undefined });
   });
 
-  it('sends disableOptimization and the CSV as multipart', async () => {
+  it('sends the CSV as multipart, with no optimization override', async () => {
     request.mockResolvedValue({ data: { task: { id: 'task-2' } } });
     const file = new File(['id,name'], 'accounts.csv', { type: 'text/csv' });
-    await service.startAccountAggregation('s1', { file, disableOptimization: true });
+    await service.startAccountAggregation('s1', { file });
 
     const body = request.mock.calls[0][1].body as FormData;
     expect(body).toBeInstanceOf(FormData);
-    expect(body.get('disableOptimization')).toBe('true');
+    expect(body.get('disableOptimization')).toBeNull();
     expect((body.get('file') as File).name).toBe('accounts.csv');
   });
 
@@ -59,6 +67,44 @@ describe('AggregationApiService', () => {
     request.mockResolvedValue({ data: { id: 'task-3' } });
     await expect(service.startEntitlementAggregation('s1')).resolves.toEqual({ taskId: 'task-3', kind: 'entitlement' });
     expect(request).toHaveBeenCalledWith('startEntitlementAggregation', { params: { sourceId: 's1' }, body: undefined });
+  });
+
+  describe('schemas and datasets', () => {
+    const apiError = (status: number, endpoint: string) => new IscApiError({ status, endpoint, method: 'GET', url: '/x', body: undefined });
+
+    it('reads the schemas of a source', async () => {
+      request.mockResolvedValue({ data: [{ id: 'a', name: 'account' }] });
+      await expect(service.listSourceSchemas('s1')).resolves.toEqual([{ id: 'a', name: 'account' }]);
+      expect(request).toHaveBeenCalledWith('listSourceSchemas', { params: { sourceId: 's1' } });
+    });
+
+    it('pages the datasets of a source at 250', async () => {
+      const page = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `d${from + i}` }));
+      request.mockResolvedValueOnce({ data: page(250) }).mockResolvedValueOnce({ data: page(3, 250) });
+      await expect(service.listSourceDatasets('s1')).resolves.toHaveLength(253);
+      expect(request.mock.calls).toEqual([
+        ['listSourceDatasets', { params: { sourceId: 's1' }, query: { offset: 0, limit: 250 } }],
+        ['listSourceDatasets', { params: { sourceId: 's1' }, query: { offset: 250, limit: 250 } }],
+      ]);
+    });
+
+    it('answers an empty list for a source without datasets', async () => {
+      request.mockResolvedValue({ data: [] });
+      await expect(service.listSourceDatasets('s1')).resolves.toEqual([]);
+    });
+
+    it('lets every dataset list failure through, so the page can show the datasets as unavailable', async () => {
+      for (const status of [400, 403, 404, 500]) {
+        request.mockRejectedValueOnce(apiError(status, 'listSourceDatasets'));
+        await expect(service.listSourceDatasets('s1')).rejects.toBeInstanceOf(IscApiError);
+      }
+    });
+
+    it('starts a dataset aggregation with an empty body', async () => {
+      request.mockResolvedValue({ data: { id: 'task-9', completionStatus: null } });
+      await expect(service.startDatasetAggregation('s1', 'azure:foundry')).resolves.toEqual({ taskId: 'task-9', kind: 'dataset' });
+      expect(request).toHaveBeenCalledWith('startDatasetAggregation', { params: { sourceId: 's1', datasetId: 'azure:foundry' } });
+    });
   });
 
   describe('scheduled aggregations', () => {

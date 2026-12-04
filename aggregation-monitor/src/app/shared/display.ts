@@ -45,7 +45,8 @@ export function completionSeverity(task: Pick<TaskStatus, 'completionStatus'>): 
 }
 
 /** A count given as a number or a numeric string. */
-function countValue(value: unknown): number | undefined {
+/** A non-negative count from a task attribute (attributes are strings in real payloads). */
+export function countValue(value: unknown): number | undefined {
   const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof number === 'number' && Number.isFinite(number) && number >= 0 ? number : undefined;
 }

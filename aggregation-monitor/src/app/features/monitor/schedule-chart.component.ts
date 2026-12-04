@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import type { HourBucket } from './schedule-rows';
+import type { HourBucket } from './monitor-rows';
 
 /**
  * 24-hour load chart in plain CSS: one column per hour, stacked by configured
@@ -28,7 +28,7 @@ export class ScheduleChartComponent {
   }
 
   protected label(bucket: HourBucket): string {
-    return this.translate.instant('schedules.chart.column', {
+    return this.translate.instant('monitor.chart.column', {
       hour: this.hourLabel(bucket.hour),
       configured: bucket.configured,
       observed: bucket.observed,

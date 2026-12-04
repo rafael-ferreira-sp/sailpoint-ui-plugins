@@ -50,9 +50,85 @@ li {
   border: 0;
 }
 
-// PrimeNG owns the Menu link markup, so lift its router-active class to the
-// item surface and apply the tenant's branded navigation color.
-.shell-sidenav .p-menu-item-content:has(> .p-menu-item-link-active) {
-  background: var(--spds-menu-item-active-background);
-  color: var(--spds-menu-item-active-color);
+// Gradient-filled primary actions (Run, Schedule, Refresh, dialog confirms). Applied with
+// `styleClass` because PrimeNG renders the button element. White on primary 500-800
+// keeps at least 5.9:1 contrast; focus keeps the SPDS ring.
+.p-button.am-btn-gradient {
+  color: var(--spds-primary-contrast-color, #fff);
+  background: linear-gradient(135deg, var(--spds-primary-500), var(--spds-primary-700));
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 12%);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &:not(:disabled):hover {
+    color: var(--spds-primary-contrast-color, #fff);
+    background: linear-gradient(135deg, var(--spds-primary-600), var(--spds-primary-800));
+    border-color: transparent;
+    box-shadow: 0 2px 6px rgb(15 23 42 / 18%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--spds-focus-ring-color, var(--spds-primary-500));
+    outline-offset: 2px;
+  }
+
+  &--soft {
+    color: var(--spds-primary-800);
+    background: linear-gradient(135deg, var(--spds-primary-50), var(--spds-primary-100));
+    border-color: var(--spds-primary-200);
+
+    &:not(:disabled):hover {
+      color: var(--spds-primary-900);
+      background: linear-gradient(135deg, var(--spds-primary-100), var(--spds-primary-200));
+      border-color: var(--spds-primary-300);
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    background: var(--spds-primary-700);
+
+    &--soft {
+      color: var(--spds-primary-contrast-color, #fff);
+      background: var(--spds-primary-700);
+    }
+  }
+}
+
+// Card-like table: sticky header, soft group rows, polished hover.
+.am-table {
+  .p-datatable-thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--spds-text-muted-color);
+    background: var(--spds-surface-50, var(--spds-content-background));
+  }
+
+  .p-datatable-tbody > tr.am-group > td {
+    padding-top: 0.875rem;
+    background: color-mix(in srgb, var(--spds-primary-50) 60%, var(--spds-content-background));
+    border-top: 1px solid var(--spds-content-border-color);
+  }
+
+  .p-datatable-tbody > tr.am-row {
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: var(--spds-content-hover-background);
+    }
+
+    &:focus-within {
+      box-shadow: inset 3px 0 0 var(--spds-primary-500);
+    }
+
+    > td {
+      vertical-align: top;
+    }
+  }
 }

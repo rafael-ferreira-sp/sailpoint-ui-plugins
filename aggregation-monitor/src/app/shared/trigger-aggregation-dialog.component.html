@@ -10,7 +10,19 @@
 >
   @if (req) {
     <div class="trigger-dialog">
-      <p class="trigger-dialog__body">{{ 'confirm.' + req.action + '.body' | translate: { name: req.source.name } }}</p>
+      <p class="trigger-dialog__body" data-testid="confirm-body">
+        {{ 'confirm.' + req.action + '.body' | translate: { name: req.source.name, dataset: datasetName() } }}
+      </p>
+
+      @if (req.action === 'entitlement' && schemaList()) {
+        <p class="trigger-dialog__body" data-testid="confirm-schemas">
+          {{ 'confirm.entitlement.schemas' | translate: { name: req.source.name, schemas: schemaList() } }}
+        </p>
+      }
+
+      @if (datasetDisabled()) {
+        <p-message severity="warn" [text]="'confirm.dataset.disabled' | translate" data-testid="dataset-disabled" />
+      }
 
       @if (alreadyRunning()) {
         <p-message severity="warn" [text]="'confirm.alreadyRunning' | translate" />
@@ -23,28 +35,8 @@
         </label>
       }
 
-      @if (needsTypedName()) {
-        <label class="trigger-dialog__field">
-          <span
-            >{{ 'confirm.unoptimized.typeToConfirm' | translate }} (<strong>{{ req.source.name }}</strong
-            >)</span
-          >
-          <input
-            pInputText
-            type="text"
-            autocomplete="off"
-            data-testid="confirm-name"
-            [ngModel]="typedName()"
-            (ngModelChange)="typedName.set($event)"
-          />
-          @if (typedName() && !nameMatches()) {
-            <small class="trigger-dialog__hint">{{ 'confirm.unoptimized.mismatch' | translate }}</small>
-          }
-        </label>
-      }
-
       @if (error(); as message) {
-        <p-message severity="error" [text]="message" />
+        <p-message severity="error" [text]="message" data-testid="confirm-error" />
       }
     </div>
   }
@@ -59,8 +51,8 @@
     />
     <p-button
       data-testid="confirm-start"
+      styleClass="am-btn-gradient"
       [label]="(submitting() ? 'confirm.starting' : 'confirm.start') | translate"
-      [severity]="req?.action === 'unoptimized' ? 'danger' : 'primary'"
       [disabled]="!canSubmit()"
       [loading]="submitting()"
       (onClick)="confirm()"

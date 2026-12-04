@@ -2,7 +2,7 @@ import { API_SERVICES } from './api-versions';
 import type { RegistryConfig } from './endpoint-resolver';
 import { API_ENDPOINTS } from './endpoints';
 import { IscApiError } from './isc-api-error';
-import { IscHttpClient, parseRetryAfter, type IscHttpClientOptions } from './isc-http-client';
+import { DEFAULT_RATE_LIMIT, IscHttpClient, parseRetryAfter, type IscHttpClientOptions } from './isc-http-client';
 
 const BASE = 'https://acme.api.identitynow.com/';
 
@@ -54,7 +54,7 @@ describe('IscHttpClient', () => {
   it('passes FormData through untouched so the browser sets the multipart boundary', async () => {
     const { client, call } = setup([json(202, { id: 't2' })]);
     const form = new FormData();
-    form.append('disableOptimization', 'true');
+    form.append('file', new Blob(['id,name']), 'accounts.csv');
     await client.request('startEntitlementAggregation', { params: { sourceId: 's' }, body: form });
 
     expect(call(0).init.body).toBe(form);
@@ -108,6 +108,19 @@ describe('IscHttpClient', () => {
     ]);
     await client.request('startEntitlementAggregation', { params: { sourceId: 's' } });
     expect(sleep).toHaveBeenCalledWith(3000);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('caps request starts per window below the gateway limit of 100 per 10 s', async () => {
+    expect(DEFAULT_RATE_LIMIT).toEqual({ requests: 80, windowMs: 10_000 });
+    const { client, sleep, fetchImpl } = setup([json(200, []), json(200, [])], { rateLimit: { requests: 2, windowMs: 60_000 } });
+    sleep.mockImplementation(() => new Promise<undefined>(() => undefined));
+    await client.request('listSources', {});
+    await client.request('listSources', {});
+    expect(sleep).not.toHaveBeenCalled();
+    void client.request('listSources', {});
+    await vi.waitFor(() => expect(sleep).toHaveBeenCalledTimes(1));
+    expect((sleep.mock.calls[0] as unknown[])[0]).toBeGreaterThan(50_000);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 

@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: 'schedules', loadComponent: () => import('./features/schedules/schedules.component').then((m) => m.SchedulesComponent) },
-  { path: '**', redirectTo: 'schedules' },
+  { path: 'monitor', loadComponent: () => import('./features/monitor/monitor.component').then((m) => m.MonitorComponent) },
+  { path: '**', redirectTo: 'monitor' },
 ];

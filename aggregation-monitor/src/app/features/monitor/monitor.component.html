@@ -1,0 +1,363 @@
+<section class="monitor">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title spds-h4">{{ 'monitor.heading' | translate }}</h1>
+      @if (canView()) {
+        <span class="muted" data-testid="display-zone">{{ 'monitor.showingIn' | translate: { zone: displayLabel() } }}</span>
+      }
+    </div>
+    @if (canView()) {
+      <div class="monitor__controls">
+        <p-selectbutton
+          [options]="zoneOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [ngModel]="zoneMode()"
+          (ngModelChange)="zoneMode.set($event)"
+          [ariaLabel]="'monitor.zone.label' | translate"
+          data-testid="zone-select"
+        />
+        <p-button
+          [label]="'common.refresh' | translate"
+          icon="pi pi-refresh"
+          styleClass="am-btn-gradient"
+          [disabled]="data.loading()"
+          data-testid="refresh"
+          (onClick)="refresh()"
+        />
+      </div>
+    }
+  </header>
+
+  @if (!canView()) {
+    <p-message severity="info" [text]="'app.noAccess' | translate" data-testid="no-access" />
+  } @else {
+    @for (warning of warningList(); track warning) {
+      <p-message severity="warn" [text]="'monitor.warnings.' + warning | translate" [attr.data-testid]="'warning-' + warning" />
+    }
+    @if (data.error(); as message) {
+      <p-message severity="error" [text]="'monitor.loadError' | translate: { message }" />
+    }
+
+    @if (data.loading()) {
+      <div class="monitor__progress" data-testid="progress">
+        <p-progressbar [value]="progressPercent()" [showValue]="false" />
+        <span class="muted">{{ 'monitor.progress' | translate: { done: data.progress().done, total: data.progress().total } }}</span>
+      </div>
+    }
+
+    @let counts = summary();
+    <div class="monitor__summary" role="group" [attr.aria-label]="'monitor.summary.label' | translate">
+      <button type="button" class="am-card am-card--stat" data-testid="summary-sources" (click)="showOnly('all')">
+        <span class="am-card__value">{{ counts.sources }}</span>
+        <span class="am-card__label">{{ 'monitor.summary.sources' | translate }}</span>
+      </button>
+      <button
+        type="button"
+        class="am-card am-card--stat"
+        [class.am-card--danger]="counts.unhealthy > 0"
+        data-testid="summary-unhealthy"
+        (click)="showOnly('unhealthy')"
+      >
+        <span class="am-card__value">{{ counts.unhealthy }}</span>
+        <span class="am-card__label">{{ 'monitor.summary.unhealthy' | translate }}</span>
+      </button>
+      <button
+        type="button"
+        class="am-card am-card--stat"
+        [class.am-card--warn]="counts.unscheduled > 0"
+        data-testid="summary-unscheduled"
+        (click)="showOnly('unscheduled')"
+      >
+        <span class="am-card__value">{{ counts.unscheduled }}</span>
+        <span class="am-card__label">{{ 'monitor.summary.unscheduled' | translate }}</span>
+      </button>
+      <button
+        type="button"
+        class="am-card am-card--stat"
+        [class.am-card--warn]="counts.noRun > 0"
+        data-testid="summary-no-run"
+        (click)="showOnly('none')"
+      >
+        <span class="am-card__value">{{ counts.noRun }}</span>
+        <span class="am-card__label">{{ 'monitor.summary.noRun' | translate }}</span>
+      </button>
+    </div>
+
+    <div class="am-card monitor__panel">
+      <app-schedule-chart [buckets]="buckets()" [selectedHour]="hourFilter()" (hourSelected)="selectHour($event)" />
+      <label class="monitor__check">
+        <input type="checkbox" [ngModel]="dailyOnly()" (ngModelChange)="dailyOnly.set($event)" data-testid="daily-only" />
+        {{ 'monitor.chart.dailyOnly' | translate }}
+      </label>
+    </div>
+
+    <div class="am-card monitor__table-card">
+      <div class="monitor__filters" data-testid="filters">
+        <input
+          pInputText
+          type="search"
+          class="monitor__search"
+          [placeholder]="'monitor.filters.search' | translate"
+          [attr.aria-label]="'monitor.filters.search' | translate"
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+          data-testid="search"
+        />
+        <p-select
+          [options]="kindOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="kindFilter()"
+          (ngModelChange)="kindFilter.set($event)"
+          [showClear]="true"
+          [placeholder]="'monitor.filters.allTypes' | translate"
+          [ariaLabel]="'monitor.filters.allTypes' | translate"
+        />
+        <p-select
+          [options]="modeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="modeFilter()"
+          (ngModelChange)="modeFilter.set($event)"
+          [showClear]="true"
+          [placeholder]="'monitor.filters.allModes' | translate"
+          [ariaLabel]="'monitor.filters.allModes' | translate"
+        />
+        <p-select
+          [options]="healthOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="healthFilter()"
+          (ngModelChange)="healthFilter.set($event)"
+          [showClear]="true"
+          [placeholder]="'health.all' | translate"
+          [ariaLabel]="'health.all' | translate"
+        />
+        <p-select
+          [options]="resultOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="resultFilter()"
+          (ngModelChange)="resultFilter.set($event)"
+          [showClear]="true"
+          [placeholder]="'monitor.filters.allResults' | translate"
+          [ariaLabel]="'monitor.filters.allResults' | translate"
+        />
+        @if (hourFilter() !== null) {
+          <p-button
+            [label]="'monitor.filters.hour' | translate: { hour: hourLabel(hourFilter()!) }"
+            icon="pi pi-times"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            data-testid="clear-hour"
+            (onClick)="selectHour(null)"
+          />
+        }
+        @if (filtersActive()) {
+          <p-button
+            [label]="'monitor.filters.clear' | translate"
+            severity="secondary"
+            [text]="true"
+            size="small"
+            data-testid="clear-filters"
+            (onClick)="clearFilters()"
+          />
+        }
+        <span class="muted monitor__count" data-testid="row-count" aria-live="polite">{{
+          'monitor.rowCount' | translate: { shown: filtered().length, total: rows().length }
+        }}</span>
+      </div>
+
+      <p-table
+        [value]="filtered()"
+        dataKey="key"
+        rowGroupMode="subheader"
+        groupRowsBy="sourceId"
+        [paginator]="true"
+        [rows]="50"
+        [rowsPerPageOptions]="[25, 50, 100]"
+        [scrollable]="true"
+        scrollHeight="70vh"
+        [loading]="data.loading() && rows().length === 0"
+        [tableStyle]="{ 'min-width': '72rem' }"
+        styleClass="am-table"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ 'monitor.columns.object' | translate }}</th>
+            <th scope="col">{{ 'monitor.columns.health' | translate }}</th>
+            <th scope="col">{{ 'monitor.columns.mode' | translate }}</th>
+            <th scope="col">{{ 'monitor.columns.schedule' | translate }}</th>
+            <th scope="col">{{ 'monitor.columns.lastRun' | translate }}</th>
+            <th scope="col">{{ 'monitor.columns.results' | translate }}</th>
+            <th scope="col">{{ 'monitor.columns.typical' | translate }}</th>
+            <th scope="col" class="monitor__actions-col">
+              <span class="sr-only">{{ 'monitor.columns.actions' | translate }}</span>
+            </th>
+          </tr>
+        </ng-template>
+        <ng-template #groupheader let-item>
+          @let group = asRow(item);
+          <tr class="am-group" data-testid="source-group">
+            <td>
+              <div class="am-group__title">
+                <span class="am-group__name" data-testid="source-name">{{ group.sourceName }}</span>
+                @if (group.source.connectorName || group.source.type) {
+                  <span class="am-group__meta">{{ group.source.connectorName || group.source.type }}</span>
+                }
+              </div>
+            </td>
+            <td>
+              <p-tag
+                [value]="'health.' + group.health | translate"
+                [severity]="healthSeverity[group.health]"
+                [attr.title]="group.source.status"
+                [attr.data-testid]="'health-' + group.health"
+              />
+            </td>
+            <td colspan="6">
+              <span class="muted">{{ 'monitor.groupRows' | translate: { count: rowsOfSource(group.sourceId) } }}</span>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #body let-item>
+          @let row = asRow(item);
+          <tr class="am-row" data-testid="monitor-row" [attr.data-kind]="row.kind">
+            <td>
+              <div class="am-object">
+                <i [class]="kindIcon[row.kind]" class="am-object__icon" aria-hidden="true"></i>
+                <div class="am-object__text">
+                  <span class="am-object__label" data-testid="object-label">{{ objectLabel(row) }}</span>
+                  <span class="am-object__caption">{{ objectCaption(row) }}</span>
+                  @if (row.resources.length > 0) {
+                    <span class="am-chips">
+                      @for (resource of row.resources; track resource) {
+                        <span class="am-chip">{{ resource }}</span>
+                      }
+                    </span>
+                  }
+                </div>
+              </div>
+            </td>
+            <td></td>
+            <td>
+              @if (row.mode; as mode) {
+                <p-tag [value]="'monitor.mode.' + mode | translate" [severity]="modeSeverity[mode]" [attr.data-testid]="'mode-' + mode" />
+              } @else if (row.scheduleState === 'pending') {
+                <p-skeleton width="5rem" height="1.5rem" />
+              } @else {
+                <span class="muted">{{ 'common.none' | translate }}</span>
+              }
+            </td>
+            <td>
+              @if (row.datasetsUnavailable) {
+                <span class="muted" [attr.title]="row.scheduleError">{{ 'common.none' | translate }}</span>
+              } @else if (row.kind === 'dataset') {
+                @if (row.mode === 'disabled') {
+                  <span class="muted">{{ 'monitor.disabledText' | translate }}</span>
+                } @else {
+                  <span class="monitor__text" [pTooltip]="observedTooltip(row)" tabindex="0" data-testid="observed-text">{{
+                    observedText(row)
+                  }}</span>
+                }
+              } @else if (row.scheduleState === 'pending') {
+                <p-skeleton width="8rem" height="1rem" />
+              } @else if (row.scheduleState === 'error') {
+                <span class="muted" [attr.title]="row.scheduleError">{{
+                  (notPermitted(row) ? 'common.none' : 'monitor.scheduleError') | translate
+                }}</span>
+              } @else if (row.cron) {
+                @if (isCustom(row)) {
+                  <span class="monitor__text" [pTooltip]="row.cron" tabindex="0" data-testid="cron-text">{{ scheduleText(row) }}</span>
+                } @else {
+                  <span class="monitor__text" data-testid="cron-text">{{ scheduleText(row) }}</span>
+                }
+                <div class="muted">{{ zoneText(row) }}</div>
+              } @else {
+                <span class="muted">{{ 'schedules.notScheduled' | translate }}</span>
+              }
+            </td>
+            <td>
+              @switch (row.runState) {
+                @case ('found') {
+                  @if (row.lastRun; as run) {
+                    <div class="monitor__run">
+                      <p-tag [value]="'completion.' + completionKey(run) | translate" [severity]="completionSeverity(run)" />
+                      <span class="muted">{{ lastRunTime(row) }}</span>
+                    </div>
+                  }
+                }
+                @case ('none') {
+                  <p-tag [value]="'monitor.noRun' | translate" severity="contrast" data-testid="no-run" />
+                }
+                @case ('pending') {
+                  <p-skeleton width="6rem" height="1.5rem" />
+                }
+                @default {
+                  <span class="muted">-</span>
+                }
+              }
+            </td>
+            <td>
+              <span data-testid="object-count">{{ resultText(row) }}</span>
+              @if (changesText(row); as changes) {
+                <div class="muted" data-testid="changes">{{ changes }}</div>
+              }
+              @if (errorCount(row) > 0) {
+                <div>
+                  <p-tag severity="danger" [value]="'monitor.errors' | translate: { count: errorCount(row) }" />
+                </div>
+              }
+            </td>
+            <td>
+              <span
+                data-testid="typical-time"
+                [class.muted]="!row.typical || row.typical.samples < 3"
+                [pTooltip]="typicalTooltip(row)"
+                [attr.tabindex]="row.typical ? 0 : null"
+                >{{ typicalText(row) }}</span
+              >
+            </td>
+            <td class="monitor__actions-col">
+              <div class="monitor__actions">
+                @if (canEdit(row)) {
+                  <p-button
+                    [label]="(row.mode === 'scheduled' ? 'monitor.actions.edit' : 'monitor.actions.create') | translate"
+                    [ariaLabel]="'monitor.actions.editFor' | translate: { name: row.sourceName, object: objectLabel(row) }"
+                    icon="pi pi-calendar"
+                    styleClass="am-btn-gradient am-btn-gradient--soft"
+                    size="small"
+                    data-testid="edit-schedule"
+                    (onClick)="openEditor(row)"
+                  />
+                }
+                @if (canRun(row)) {
+                  <p-button
+                    [label]="'monitor.actions.run' | translate"
+                    [ariaLabel]="'monitor.actions.runFor' | translate: { name: row.sourceName, object: objectLabel(row) }"
+                    icon="pi pi-play"
+                    styleClass="am-btn-gradient"
+                    size="small"
+                    data-testid="run"
+                    (onClick)="openRun(row)"
+                  />
+                }
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="8">{{ (data.loading() ? 'common.loading' : 'monitor.empty') | translate }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  }
+</section>
+
+<app-schedule-editor-dialog [request]="edit()" (closed)="edit.set(null)" (saved)="onSaved($event)" />
+<app-trigger-aggregation-dialog [request]="trigger()" (closed)="trigger.set(null)" (started)="onStarted($event)" />

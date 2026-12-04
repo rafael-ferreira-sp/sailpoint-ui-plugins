@@ -1,0 +1,202 @@
+.monitor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &__progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  &__summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+  }
+
+  &__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  &__table-card {
+    // No overflow clipping here: it would turn the card into the sticky filter bar's scroll container.
+    min-width: 0;
+  }
+
+  &__filters {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    background: var(--spds-content-background);
+    border-bottom: 1px solid var(--spds-content-border-color);
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  &__search {
+    min-width: 16rem;
+  }
+
+  &__count {
+    margin-left: auto;
+  }
+
+  &__text {
+    border-bottom: 1px dotted transparent;
+  }
+
+  &__run {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  &__actions-col {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  &__actions {
+    display: inline-flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+  }
+}
+
+.am-card {
+  background: var(--spds-content-background);
+  border: 1px solid var(--spds-content-border-color);
+  border-radius: 0.75rem;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 6%),
+    0 4px 12px rgb(15 23 42 / 4%);
+
+  &--stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    padding: 0.875rem 1rem;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-left: 4px solid var(--spds-primary-500);
+    transition:
+      box-shadow 0.15s ease,
+      transform 0.15s ease;
+
+    &:hover {
+      box-shadow:
+        0 2px 4px rgb(15 23 42 / 8%),
+        0 8px 20px rgb(15 23 42 / 8%);
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--spds-focus-ring-color, var(--spds-primary-500));
+      outline-offset: 2px;
+    }
+  }
+
+  &--warn {
+    border-left-color: var(--spds-orange-500, #d97706);
+  }
+
+  &--danger {
+    border-left-color: var(--spds-red-500, #dc2626);
+  }
+
+  &__value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  &__label {
+    color: var(--spds-text-muted-color);
+    font-size: var(--spds-font-size-sm, 0.875rem);
+  }
+}
+
+.am-object {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+
+  &__icon {
+    margin-top: 0.2rem;
+    color: var(--spds-primary-600);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  &__label {
+    font-weight: 600;
+  }
+
+  &__caption {
+    color: var(--spds-text-muted-color);
+    font-size: var(--spds-font-size-sm, 0.875rem);
+  }
+}
+
+.am-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.am-chip {
+  padding: 0.05rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--spds-primary-700);
+  background: var(--spds-primary-50);
+  border: 1px solid var(--spds-primary-100);
+  border-radius: 999px;
+}
+
+.am-group {
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  &__name {
+    font-weight: 700;
+  }
+
+  &__meta {
+    color: var(--spds-text-muted-color);
+    font-size: var(--spds-font-size-sm, 0.875rem);
+  }
+}

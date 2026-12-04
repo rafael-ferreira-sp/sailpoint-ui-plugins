@@ -90,6 +90,17 @@ describe('ScheduleEditorDialogComponent', () => {
     expect(api.updateSourceSchedule).not.toHaveBeenCalled();
   });
 
+  it('says an entitlement schedule is shared by every group schema of the source', async () => {
+    await open({ kind: 'entitlement', groupSchemas: ['directoryRole', 'group'] });
+    expect(document.querySelector('[data-testid="shared-schedule"]')?.textContent).toContain('shared by all entitlement schemas of');
+    expect(document.querySelector('[data-testid="shared-schedule"]')?.textContent).toContain('(directoryRole, group)');
+  });
+
+  it('does not mention sharing for the accounts schedule', async () => {
+    await open({ kind: 'account' });
+    expect(document.querySelector('[data-testid="shared-schedule"]')).toBeNull();
+  });
+
   it('shows a custom schedule as such and lets a preset overwrite it', async () => {
     const { button, settle } = await open({ currentCron: '0 0 5,13,21 * * ?' });
     expect(document.querySelector('[data-testid="custom-warning"]')).not.toBeNull();

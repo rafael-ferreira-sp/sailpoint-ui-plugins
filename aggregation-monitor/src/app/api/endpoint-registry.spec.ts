@@ -8,7 +8,7 @@ import {
   versionPrefix,
   type RegistryConfig,
 } from './endpoint-resolver';
-import { API_ENDPOINTS, type EndpointKey } from './endpoints';
+import { API_ENDPOINTS, type EndpointDefinition, type EndpointKey } from './endpoints';
 
 /**
  * Narrowest scope set the endpoints need. The manifest may grant `sp:scopes:all` instead.
@@ -17,6 +17,8 @@ const MINIMUM_SCOPES: readonly string[] = [
   'idn:sources:read',
   'idn:sources:manage',
   'idn:entitlement:manage',
+  'idn:source-schema:read',
+  'idn:sources:aggregate',
   'idn:task-management:read',
   'idn:org-configs:read',
   'idn:remote-client:read',
@@ -32,12 +34,18 @@ function withServices(overrides: Partial<ServiceRegistry>): RegistryConfig {
 describe('API version registry', () => {
   it('resolves every endpoint to the per-service versioned path', () => {
     const urls = Object.fromEntries(
-      ALL_KEYS.map((key) => [key, resolveWithRegistry(DEFAULT_REGISTRY, key, { id: 'X', sourceId: 'X', scheduleType: 'T' }).url]),
+      ALL_KEYS.map((key) => [
+        key,
+        resolveWithRegistry(DEFAULT_REGISTRY, key, { id: 'X', sourceId: 'X', scheduleType: 'T', datasetId: 'D' }).url,
+      ]),
     );
     expect(urls).toEqual({
       listSources: '/sources/v1',
       startAccountAggregation: '/sources/v1/X/load-accounts',
       startEntitlementAggregation: '/sources/v1/X/load-entitlements',
+      listSourceSchemas: '/sources/v1/X/schemas',
+      listSourceDatasets: '/sources/v1/X/datasets',
+      startDatasetAggregation: '/sources/v1/X/datasets/D/aggregate',
       listSourceSchedules: '/sources/v1/X/schedules',
       createSourceSchedule: '/sources/v1/X/schedules',
       updateSourceSchedule: '/sources/v1/X/schedules/T',
@@ -111,6 +119,13 @@ describe('API version registry', () => {
     const methodOf = (key: EndpointKey): string => API_ENDPOINTS[key].method;
     expect(ALL_KEYS.filter((key) => methodOf(key) === 'DELETE')).toEqual([]);
     expect(ALL_KEYS.filter((key) => key !== 'updateSourceSchedule' && methodOf(key) === 'PATCH')).toEqual([]);
+  });
+
+  it('marks only the dataset endpoints experimental', () => {
+    expect(ALL_KEYS.filter((key) => (API_ENDPOINTS[key] as EndpointDefinition).experimental)).toEqual([
+      'listSourceDatasets',
+      'startDatasetAggregation',
+    ]);
   });
 
   it('keeps the org time zone and managed cluster reads Org Admin only', () => {

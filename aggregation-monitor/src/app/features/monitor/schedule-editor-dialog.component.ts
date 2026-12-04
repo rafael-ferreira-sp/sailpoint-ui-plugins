@@ -29,6 +29,8 @@ export interface ScheduleEditRequest {
   readonly currentCron?: string;
   /** The zone the source evaluates the schedule in, shown next to the time. */
   readonly zoneLabel: string;
+  /** Entitlements: every group schema of the source. They share this one source schedule. */
+  readonly groupSchemas?: readonly string[];
 }
 
 export interface ScheduleSaved {
@@ -69,6 +71,10 @@ export class ScheduleEditorDialogComponent {
   protected readonly error = signal<string | null>(null);
 
   protected readonly visible = computed(() => this.request() !== null);
+  protected readonly sharedSchemas = computed(() => {
+    const req = this.request();
+    return req?.kind === 'entitlement' ? (req.groupSchemas ?? []).filter(Boolean).join(', ') : '';
+  });
   protected readonly isCreate = computed(() => !this.request()?.currentCron);
   protected readonly isCustom = computed(() => {
     const cron = this.request()?.currentCron;

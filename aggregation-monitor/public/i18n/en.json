@@ -13,7 +13,6 @@
   "common": {
     "refresh": "Refresh",
     "cancel": "Cancel",
-    "never": "No recent run",
     "loading": "Loading…",
     "none": "—"
   },
@@ -35,9 +34,7 @@
   "kind": {
     "account": "Account aggregation",
     "entitlement": "Entitlement aggregation",
-    "dataset": "Dataset / resource aggregation",
-    "discovery": "Application discovery",
-    "resourceType": "Resource ({{type}})"
+    "dataset": "Dataset aggregation"
   },
   "confirm": {
     "account": {
@@ -46,91 +43,29 @@
     },
     "entitlement": {
       "title": "Aggregate entitlements",
-      "body": "Start an entitlement aggregation on {{name}}? Entitlements no longer on the source are removed."
+      "body": "Start an entitlement aggregation on {{name}}? Entitlements no longer on the source are removed.",
+      "schemas": "This aggregates all entitlement schemas of {{name}} at once: {{schemas}}. The API has no per-schema entitlement aggregation."
     },
-    "unoptimized": {
-      "title": "Re-aggregate all accounts",
-      "body": "This reprocesses every account on {{name}}, changed or not. It takes much longer than a normal aggregation, loads the source and its cluster, and triggers identity processing for every correlated identity.",
-      "typeToConfirm": "Type the source name to confirm",
-      "mismatch": "The name doesn't match."
+    "dataset": {
+      "title": "Aggregate dataset",
+      "body": "Start an aggregation of the dataset {{dataset}} on {{name}}? Objects no longer in the dataset may be removed from Identity Security Cloud.",
+      "disabled": "This dataset is disabled: aggregation is not enabled for it on the source. The server may reject the run."
     },
     "fileRequired": "{{name}} is a delimited-file source. Choose the CSV file to aggregate.",
-    "fileLabel": "CSV file",
-    "start": "Start aggregation",
+    "start": "Run aggregation",
     "starting": "Starting…",
     "started": "{{kind}} started on {{name}}.",
     "alreadyRunning": "An aggregation of this type is already running on this source. Starting another is likely to be rejected or queued.",
-    "failed": "The aggregation could not be started: {{message}}",
+    "failed": "The server did not start the aggregation: {{message}}",
     "forbidden": "You don't have permission to run this aggregation on this source."
   },
   "schedules": {
-    "heading": "Scheduled aggregations",
-    "showingIn": "Times shown in {{zone}}",
-    "loadError": "Scheduled aggregations could not be loaded: {{message}}",
-    "progress": "Loaded {{done}} of {{total}} requests",
-    "empty": "No aggregations match these filters.",
     "notScheduled": "Not scheduled",
-    "scheduleError": "Schedule could not be loaded",
-    "zoneUnknown": "Time zone unknown",
-    "objects": "{{count}} objects",
-    "zone": {
-      "label": "Display time zone",
-      "tenant": "Tenant",
-      "local": "Local",
-      "utc": "UTC"
-    },
-    "warnings": {
-      "orgTimeZone": "The tenant time zone could not be read (it requires the Org Admin user level). Source schedules are shown as configured, without time zone conversion, and the Tenant option shows your local time zone.",
-      "managedClusters": "Managed cluster time zones could not be read (they require the Org Admin user level). Schedules of sources that connect through a virtual appliance are shown as configured, without time zone conversion.",
-      "history": "Recent aggregation results could not be fully loaded. Last aggregation and observed schedules may be missing.",
-      "schedules": "Some source schedules could not be loaded. Those rows are marked and cannot be edited."
-    },
-    "chart": {
-      "title": "Aggregations by hour of day",
-      "configured": "Configured (manually scheduled)",
-      "observed": "Observed (inferred from runs)",
-      "dailyOnly": "Count only schedules that run every day",
-      "column": "{{hour}}: {{configured}} configured, {{observed}} observed"
-    },
-    "filters": {
-      "allTypes": "All aggregation types",
-      "allEntitlement": "Include sources with no entitlement runs",
-      "hour": "Hour {{hour}}",
-      "search": "Search by name"
-    },
-    "columns": {
-      "source": "Source",
-      "health": "Source health",
-      "type": "Aggregation type",
-      "mode": "Mode",
-      "schedule": "Schedule / frequency",
-      "lastRun": "Last aggregation",
-      "actions": "Actions"
-    },
-    "mode": {
-      "scheduled": "Scheduled",
-      "observed": "Observed",
-      "unscheduled": "Unscheduled"
-    },
     "cron": {
       "daily": "Daily at {{time}}",
       "weekly": "Weekly on {{day}} at {{time}}",
       "monthly": "Monthly on day {{day}} at {{time}}",
       "custom": "Custom schedule"
-    },
-    "observed": {
-      "regular": "Typically around {{hours}}",
-      "irregular": "Irregular",
-      "insufficient": "Seen at {{hours}}, too few runs to tell a pattern",
-      "basedOn": "Inferred from {{count}} runs in the last {{days}} days. This is an estimate, not a configured schedule.",
-      "includesManual": "Runs started by people could not be told apart from automatic ones, so all runs were used."
-    },
-    "actions": {
-      "edit": "Edit schedule",
-      "create": "Create schedule",
-      "start": "Start",
-      "editFor": "Edit the {{kind}} schedule of {{name}}",
-      "startFor": "Start {{kind}} on {{name}}"
     },
     "editor": {
       "editTitle": "Edit schedule",
@@ -158,7 +93,106 @@
       "confirmNote": "Aggregations start automatically at this schedule from now on. Schedules cannot be deleted from this plugin.",
       "saved": "{{kind}} schedule saved for {{name}}.",
       "failed": "The schedule could not be saved: {{message}}",
-      "forbidden": "You don't have permission to change this schedule."
+      "forbidden": "You don't have permission to change this schedule.",
+      "shared": "Entitlement schemas of {{name}} share one source schedule; this change applies to all of them.",
+      "sharedSchemas": "This schedule is shared by all entitlement schemas of {{name}} ({{schemas}}); the change applies to all of them."
     }
+  },
+  "monitor": {
+    "heading": "Sources, schemas and datasets",
+    "showingIn": "Times shown in {{zone}}",
+    "loadError": "The sources could not be loaded: {{message}}",
+    "progress": "Loaded {{done}} of {{total}} requests",
+    "empty": "No rows match these filters.",
+    "scheduleError": "Schedule could not be loaded",
+    "zoneUnknown": "Time zone unknown",
+    "objects": "{{count}} objects",
+    "errors": "{{count}} errors",
+    "noRun": "No run found (90 days)",
+    "rowCount": "{{shown}} of {{total}} rows",
+    "groupRows": "{{count}} rows",
+    "datasetsUnavailable": "Datasets unavailable",
+    "datasetsUnavailableHint": "The dataset list of this source could not be read. The rest of the source is shown.",
+    "disabledText": "Aggregation disabled for this dataset",
+    "autoNoRuns": "Runs automatically; no runs seen yet",
+    "zone": {
+      "label": "Display time zone",
+      "tenant": "Tenant",
+      "local": "Local",
+      "utc": "UTC"
+    },
+    "warnings": {
+      "orgTimeZone": "The tenant time zone could not be read (it requires the Org Admin user level). Source schedules are shown as configured, without time zone conversion, and the Tenant option shows your local time zone.",
+      "managedClusters": "Managed cluster time zones could not be read (they require the Org Admin user level). Schedules of sources that connect through a virtual appliance are shown as configured, without time zone conversion.",
+      "history": "Recent aggregation results could not be fully loaded. Last runs and typical times may be missing.",
+      "schedules": "Some source schedules could not be loaded. Those rows are marked and cannot be edited.",
+      "schemas": "Some source schemas could not be loaded. Those sources show their accounts row and, where there is evidence, one entitlements row.",
+      "datasets": "Datasets unavailable: the dataset list (an experimental API) could not be read for some or all sources. Everything else is shown."
+    },
+    "chart": {
+      "title": "Aggregations by hour of day",
+      "configured": "Scheduled",
+      "observed": "Auto (observed from runs)",
+      "dailyOnly": "Count only schedules that run every day",
+      "column": "{{hour}}: {{configured}} scheduled, {{observed}} auto"
+    },
+    "filters": {
+      "search": "Search sources, schemas and datasets",
+      "allTypes": "All types",
+      "allModes": "All modes",
+      "allResults": "All results",
+      "hour": "Hour {{hour}}",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "object": "Schema / dataset",
+      "health": "Source health",
+      "mode": "Mode",
+      "schedule": "Schedule",
+      "lastRun": "Last run",
+      "results": "Results",
+      "typical": "Typical time",
+      "actions": "Actions"
+    },
+    "mode": {
+      "scheduled": "Scheduled",
+      "unscheduled": "Unscheduled",
+      "auto": "Auto",
+      "disabled": "Disabled"
+    },
+    "observed": {
+      "regular": "Typically around {{hours}}",
+      "irregular": "Irregular",
+      "insufficient": "Seen at {{hours}}, too few runs to tell a pattern",
+      "basedOn": "Inferred from {{count}} runs in the last {{days}} days. Datasets cannot be scheduled through the API; this is an estimate.",
+      "includesManual": "Runs started by people could not be told apart from automatic ones, so all runs were used."
+    },
+    "actions": {
+      "edit": "Edit schedule",
+      "create": "Schedule",
+      "run": "Run",
+      "editFor": "Schedule {{object}} of {{name}}",
+      "runFor": "Run {{object}} on {{name}}"
+    },
+    "object": {
+      "accounts": "Accounts",
+      "accountSchema": "Account schema: {{schema}}",
+      "entitlementSchema": "Entitlement schema",
+      "sharedEntitlement": "Entitlement schema, shares the source's entitlement schedule and run with {{count}} schemas",
+      "seenOnly": "Seen in task history, not in the source's dataset list",
+      "entitlements": "Entitlements"
+    },
+    "typical": {
+      "few": "{{value}} (runs: {{count}})",
+      "tooltip": "Median of {{count}} successful runs in the last 30 days (range {{min}} to {{max}})."
+    },
+    "summary": {
+      "label": "Summary",
+      "sources": "Sources",
+      "unhealthy": "Unhealthy sources",
+      "unscheduled": "Unscheduled rows",
+      "noRun": "Rows with no run found"
+    },
+    "changes": "{{added}} added, {{changed}} changed"
   }
 }
